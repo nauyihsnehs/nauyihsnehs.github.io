@@ -2,7 +2,7 @@ import { resolve } from "node:path";
 
 import { defineConfig } from "vite";
 
-import { content } from "./src/content.js";
+import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
 import { renderResourcesPage, renderSite } from "./src/render.js";
 
 const escape = (value) =>
@@ -24,9 +24,13 @@ export default defineConfig({
   plugins: [
     {
       name: "render-pages",
-      transformIndexHtml(html) {
-        const buildTime = new Date().toISOString();
+      async transformIndexHtml(html) {
         const resources = html.includes("<!-- resources-site -->");
+        const home = html.includes("<!-- site -->");
+        if (!home && !resources) return html;
+
+        const content = await loadContent();
+        const buildTime = new Date().toISOString();
         const marker = resources ? "<!-- resources-site -->" : "<!-- site -->";
         const site = resources
           ? renderResourcesPage(content, buildTime)
@@ -42,5 +46,6 @@ export default defineConfig({
           .replace(marker, site.body);
       },
     },
+    adminServerPlugin(),
   ],
 });

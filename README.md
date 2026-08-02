@@ -23,15 +23,26 @@ Open the local URL printed by Vite. The production build is created with:
 npm run build
 ```
 
-## Replace the draft content
+## Edit the site locally
 
-`src/content.js` is the single editing entry point for profile information,
-bilingual copy, links, SEO metadata, display defaults, homepage section order,
-and the resource-page views. Each translated field has an `en` and `zh` value.
-Section order follows the `sections` array; set a section or item `enabled`
-value to `false` to hide it.
+Start the development server and open `/admin/` on the printed local origin,
+for example `http://localhost:5173/admin/`. When Vite runs in WSL, use the same
+`localhost` address from the Windows browser. The server remains bound to the
+WSL loopback interface, and mutating requests must be same-origin. The local-only editor manages the
+profile, bilingual copy, links, homepage section order, resource views, and
+media references. It supports explicit saving, list reordering, and drag-and-drop
+JPEG, PNG, or WebP uploads. Uploaded images are resized to a 2000px longest edge
+and saved as WebP below `public/content/uploads/`.
 
-1. Edit the site, profile, and section records in `src/content.js`.
+The admin page and its write API exist only in the Vite development server.
+They are not production build inputs and are never included in `dist/`.
+
+`src/content.json` remains the canonical content source for direct edits.
+Each translated field has an `en` and `zh` value. Section order follows the
+`sections` array; set a section or item `enabled` value to `false` to hide it.
+
+1. Use the local admin or edit the site, profile, and section records in
+   `src/content.json`.
 2. Store custom media below `public/content/` and reference it with a path
    relative to `public/`, such as `content/profile/portrait.svg`.
 3. Set publication and project links, author URLs, logos, and teaser media. A
@@ -86,15 +97,17 @@ source `index.html` directly is not a deployment or preview path.
 
 ### Files that an update may intentionally change
 
-- `src/content.js`: profile, bilingual copy, education, links, publications,
+- `src/content.json`: profile, bilingual copy, education, links, publications,
   projects, SEO, display defaults, section order, and asset references.
+- `admin/`: local-only content editor UI; excluded from production build inputs.
 - `src/render.js`: build-time HTML rendering and the compact translation payload.
 - `src/app.js`: client-side localization and interaction behavior.
 - `src/styles.css`: layout, themes, responsive behavior, and visual states.
 - `index.html` and `resources/index.html`: document metadata, application mount
   points, and source entry links.
 - `public/`: portraits, logos, QR images, icons, and publication media.
-- `scripts/check-content.js`: the content contract and static validation rules.
+- `scripts/check-content.js`, `scripts/validate-content.js`, and
+  `scripts/admin-server.js`: content validation and local-only write endpoints.
 - `package.json` and `package-lock.json`: dependencies and scripts; update them
   together.
 - `vite.config.js`, `eslint.config.js`, and `.github/workflows/pages.yml`: build,
@@ -146,10 +159,12 @@ environment are:
 ```bash
 git diff --check
 node scripts/check-content.js
+node --check admin/app.js
 node --check src/app.js
-node --check src/content.js
 node --check src/render.js
+node --check scripts/admin-server.js
 node --check scripts/check-content.js
+node --check scripts/validate-content.js
 node --check vite.config.js
 ```
 
@@ -163,7 +178,7 @@ List every intended path in `git add`. For example, a content and style update
 must be staged as:
 
 ```bash
-git add src/content.js src/styles.css
+git add src/content.json src/styles.css
 git diff --cached --check
 git diff --cached --name-status
 git diff --cached --stat
