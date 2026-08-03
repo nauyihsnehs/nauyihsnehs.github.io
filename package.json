@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "predev": "npm run content:check",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
     "prebuild": "npm run content:check",
     "build": "vite build",
     "lint": "eslint .",
