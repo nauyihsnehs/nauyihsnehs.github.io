@@ -34,4 +34,8 @@ npm run build
 
 Pushes to `main` are checked, built, and deployed to [GitHub Pages](https://nauyihsnehs.github.io/) by `.github/workflows/pages.yml`. Generated `dist/` files are never committed.
 
+## Temporary maintenance page
+
+Set `MAINTENANCE_MODE` in `vite.config.js` to `true` and push that change separately. After the Pages deployment completes, `/` and `/resources/` show only `Hello World`. Keep the switch enabled while updating content, then set it back to `false` and push the final change. Run `npm run check`, `npm run build`, and `git diff --check` before each push.
+
 See `AGENTS.md` for architecture constraints and project handoff notes.

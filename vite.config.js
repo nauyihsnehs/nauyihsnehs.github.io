@@ -3,7 +3,13 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
 import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
-import { renderResourcesPage, renderSite } from "./src/render.js";
+import {
+  renderMaintenancePage,
+  renderResourcesPage,
+  renderSite,
+} from "./src/render.js";
+
+const MAINTENANCE_MODE = false;
 
 const escape = (value) =>
   value
@@ -28,6 +34,7 @@ export default defineConfig({
         const resources = html.includes("<!-- resources-site -->");
         const home = html.includes("<!-- site -->");
         if (!home && !resources) return html;
+        if (MAINTENANCE_MODE) return renderMaintenancePage();
 
         const content = await loadContent();
         const buildTime = new Date().toISOString();

@@ -291,3 +291,54 @@ export const renderResourcesPage = (content, buildTime) => {
     <div class="resource-view-stack">${panels}</div>`;
   return render(main, "resource-page-shell");
 };
+
+export const renderMaintenancePage = () => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Hello World</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: Arial, Helvetica, sans-serif;
+        background: #fff;
+        color: #111;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          background: #111;
+          color: #f5f5f5;
+        }
+      }
+
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: grid;
+        min-height: 100vh;
+        place-items: center;
+        padding: 24px;
+        box-sizing: border-box;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 8vw, 5rem);
+        font-weight: 500;
+        letter-spacing: -0.06em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Hello World</h1>
+    </main>
+  </body>
+</html>`;
