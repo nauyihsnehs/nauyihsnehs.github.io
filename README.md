@@ -20,8 +20,9 @@ npm run dev -- --port 4173 --strictPort
 ## Content
 
 - Edit `src/content.json` or use `/admin/`.
+- Manage reusable author profiles in `/admin/` → “合作作者库”; publications reference them by `authorId`.
 - Store custom media under `public/content/` and reference paths relative to `public/`.
-- The site routes are `/` and `/resources/`; resource categories use URL hashes.
+- The site routes are `/`, `/resources/`, and the publication project pages under `/papars/*`; resource categories use URL hashes.
 
 Validate changes with:
 

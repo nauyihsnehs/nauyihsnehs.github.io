@@ -148,7 +148,22 @@ const href = (value, field) => {
     fail(field, "scheme-relative URLs are not allowed");
     return;
   }
-  asset(value.replace(/^\.\//, ""), field);
+  const relative = value.replace(/^\.\//, "");
+  const publicAbsolute = path.resolve(publicRoot, relative);
+  const sourceAbsolute = path.resolve(path.dirname(publicRoot), relative);
+  const isIndexPage = (candidate) =>
+    existsSync(candidate) &&
+    statSync(candidate).isDirectory() &&
+    existsSync(path.join(candidate, "index.html")) &&
+    statSync(path.join(candidate, "index.html")).isFile();
+  if (
+    (existsSync(publicAbsolute) && statSync(publicAbsolute).isFile()) ||
+    isIndexPage(publicAbsolute) ||
+    isIndexPage(sourceAbsolute)
+  ) {
+    return;
+  }
+  fail(field, `missing file public/${relative}`);
 };
 
 const email = (value, field) => {
@@ -180,6 +195,16 @@ const linkList = (value, field) =>
     requiredString(item.label, `${itemField}.label`);
     href(item.href, `${itemField}.href`);
   });
+
+const validateAuthors = (value, field) =>
+  list(value, field, (author, authorField) => {
+    requiredString(author.name, `${authorField}.name`);
+    href(author.href, `${authorField}.href`);
+  });
+
+const authorIds = new Set(
+  (Array.isArray(content.authors) ? content.authors : []).map(({ id }) => id),
+);
 
 const teaser = (value, field) => {
   if (!isObject(value)) {
@@ -236,7 +261,13 @@ const validateContact = (section, field) => {
   });
 };
 
-const validateResearch = (section, field) =>
+const validateResearch = (section, field) => {
+  if (
+    Array.isArray(section.items) &&
+    section.items.filter((item) => isObject(item) && item.enabled).length !== 3
+  ) {
+    fail(`${field}.items`, "must contain exactly three enabled items");
+  }
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
     localized(item.title, `${itemField}.title`);
@@ -249,6 +280,7 @@ const validateResearch = (section, field) =>
     asset(item.image.src, `${itemField}.image.src`);
     localized(item.image.alt, `${itemField}.image.alt`);
   });
+};
 
 const validatePublications = (section, field) =>
   list(section.items, `${field}.items`, (item, itemField) => {
@@ -259,9 +291,19 @@ const validatePublications = (section, field) =>
     }
     localized(item.title, `${itemField}.title`);
     href(item.titleUrl, `${itemField}.titleUrl`);
+    const authorIdsInPublication = new Set();
     list(item.authors, `${itemField}.authors`, (author, authorField) => {
-      requiredString(author.name, `${authorField}.name`);
-      href(author.href, `${authorField}.href`);
+      identifier(author.authorId, `${authorField}.authorId`);
+      if (!authorIds.has(author.authorId)) {
+        fail(`${authorField}.authorId`, `unknown author ${author.authorId}`);
+      }
+      if (authorIdsInPublication.has(author.authorId)) {
+        fail(`${authorField}.authorId`, `duplicate author ${author.authorId}`);
+      }
+      authorIdsInPublication.add(author.authorId);
+      if (author.coFirst !== undefined) {
+        enabled(author.coFirst, `${authorField}.coFirst`);
+      }
     });
     localized(item.venue, `${itemField}.venue`);
     localized(item.note, `${itemField}.note`);
@@ -353,6 +395,7 @@ localized(content.profile.introduction, "profile.introduction");
 requiredString(content.profile.initials, "profile.initials");
 assetList(content.profile.portrait.sources, "profile.portrait.sources");
 localized(content.profile.portrait.alt, "profile.portrait.alt");
+validateAuthors(content.authors, "authors");
 validateResourcePage(content.resourcePage, "resourcePage");
 
 list(content.display.languages, "display.languages", (item, field) => {
@@ -405,6 +448,8 @@ const requiredUi = [
   "personalEmail",
   "closeContact",
   "publicationLinks",
+  "coFirst",
+  "projectPageIntro",
   "projectLinks",
   "language",
   "theme",
@@ -414,8 +459,6 @@ const requiredUi = [
   "resourceLinks",
   "replaceLink",
   "cyclePortrait",
-  "previousResearch",
-  "nextResearch",
   "showMotion",
   "showProjectMotion",
   "backToTop",

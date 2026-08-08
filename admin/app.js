@@ -7,6 +7,7 @@ const navigation = [
   ["contact", "联系方式"],
   ["research", "研究方向"],
   ["publications", "论文"],
+  ["authors", "合作作者库"],
   ["education", "教育经历"],
   ["projects", "项目"],
   ["resources", "相关资源"],
@@ -99,13 +100,14 @@ const errorPath = (error) =>
 
 const viewForPath = (path) => {
   if (path.startsWith("resourcePage")) return "resources";
+  if (path.startsWith("authors")) return "authors";
   const match = path.match(/^sections\.(\d+)/);
   return match ? content.sections[Number(match[1])]?.id || "basics" : "basics";
 };
 
 const validationItem = (error) => {
   const path = errorPath(error);
-  const locatable = /^(site|profile|sections|resourcePage)(?:\.|$)/.test(path);
+  const locatable = /^(site|profile|authors|sections|resourcePage)(?:\.|$)/.test(path);
   return locatable
     ? `<button type="button" data-action="locate-error" data-error-path="${escapeHtml(path)}">${escapeHtml(error)}</button>`
     : escapeHtml(error);
@@ -152,8 +154,9 @@ const templates = {
   academicLink: () => ({ id: newId("link"), enabled: true, platform: "website", label: "Website", href: "", icon: "icons/github.svg" }),
   socialLink: () => ({ id: newId("social"), enabled: true, platform: "social", label: "Social", href: "", icon: "icons/x.svg", qr: "", account: "" }),
   research: () => ({ id: newId("research"), enabled: true, title: { zh: "新研究方向", en: "New research area" }, keywords: { zh: ["关键词"], en: ["Keyword"] }, description: { zh: "研究方向简介", en: "Research area description" }, image: { src: "content/shared/teaser-placeholder.svg", alt: { zh: "研究方向示意图", en: "Research area illustration" } } }),
-  publication: () => ({ id: newId("publication"), enabled: true, year: String(new Date().getFullYear()), title: { zh: "新论文", en: "New publication" }, titleUrl: "", authors: [{ id: newId("author"), name: "Your Name", href: "" }], venue: { zh: "会议或期刊", en: "Conference or journal" }, note: { zh: "论文", en: "Publication" }, links: [], teaser: { poster: "content/shared/teaser-placeholder.svg", alt: { zh: "论文预览图", en: "Publication preview" } } }),
+  publication: () => ({ id: newId("publication"), enabled: true, year: String(new Date().getFullYear()), title: { zh: "新论文", en: "New publication" }, titleUrl: "", authors: [{ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }], venue: { zh: "会议或期刊", en: "Conference or journal" }, note: { zh: "论文", en: "Publication" }, links: [], teaser: { poster: "content/shared/teaser-placeholder.svg", alt: { zh: "论文预览图", en: "Publication preview" } } }),
   author: () => ({ id: newId("author"), name: "Author", href: "" }),
+  publicationAuthor: () => ({ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }),
   link: () => ({ id: newId("link"), label: "Link", href: "" }),
   education: () => ({ id: newId("education"), enabled: true, startDate: "2024-09", endDate: "2025-06", institution: { zh: "学校名称", en: "Institution" }, degree: { zh: "学位", en: "Degree" }, detail: { zh: "专业或方向", en: "Programme or field" }, highlights: [], logo: "content/education/education-logo-1.svg", logoAlt: { zh: "学校标志", en: "Institution logo" }, institutionUrl: "" }),
   highlight: () => ({ id: newId("highlight"), text: { zh: "经历亮点", en: "Highlight" }, href: "" }),
@@ -195,12 +198,56 @@ const renderResearch = () => {
   return `${sectionSettings("research")}${listEditor({ title: "研究方向", path, template: "research", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `研究方向 ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}${localizedField("标题", `${itemPath}.title`)}${localizedField("简介", `${itemPath}.description`, { textarea: true })}${localizedListField("关键词", `${itemPath}.keywords`)}${mediaField("配图", `${itemPath}.image.src`)}${localizedField("配图替代文本", `${itemPath}.image.alt`)}${advanced(inputField("ID", `${itemPath}.id`))}` }); } })}`;
 };
 
-const renderAuthors = (path) => listEditor({ title: "作者", path, template: "author", addLabel: "添加作者", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: item.name, body: `<div class="field-grid">${inputField("姓名", `${itemPath}.name`)}${inputField("链接", `${itemPath}.href`, { type: "url" })}</div>${advanced(inputField("ID", `${itemPath}.id`))}` }); } });
+const authorChoices = () => [
+  ["", "请选择作者"],
+  ...content.authors.map(({ id, name }) => [id, name]),
+];
+
+const authorName = (id) =>
+  content.authors.find((author) => author.id === id)?.name || id || "未选择作者";
+
+const renderAuthorDirectory = () =>
+  listEditor({
+    title: "合作作者库",
+    path: "authors",
+    template: "author",
+    min: 1,
+    addLabel: "添加作者",
+    description: "统一维护作者姓名和个人主页。论文只引用这里的作者，修改一次即可同步到所有论文。",
+    renderItem: (item, index, min) =>
+      itemCard({
+        listPath: "authors",
+        index,
+        min,
+        title: item.name,
+        body: `<div class="field-grid">${inputField("姓名", `authors.${index}.name`)}${inputField("主页链接", `authors.${index}.href`, { type: "url" })}</div>${advanced(inputField("ID", `authors.${index}.id`, { hint: "被论文引用的稳定标识，不建议修改" }))}`,
+      }),
+  });
+
+const renderPublicationAuthors = (path) =>
+  listEditor({
+    title: "作者顺序",
+    path,
+    template: "publicationAuthor",
+    min: 1,
+    addLabel: "添加作者",
+    description: "从合作作者库选择作者；姓名和主页请到“合作作者库”统一修改。",
+    renderItem: (item, index, min) => {
+      const itemPath = `${path}.${index}`;
+      return itemCard({
+        listPath: path,
+        index,
+        min,
+        title: authorName(item.authorId),
+        body: `${selectField("作者", `${itemPath}.authorId`, authorChoices())}${switchField("共同第一作者", `${itemPath}.coFirst`)}`,
+      });
+    },
+  });
 const renderLinks = (path) => listEditor({ title: "相关链接", path, template: "link", addLabel: "添加链接", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: item.label, body: `<div class="field-grid">${inputField("名称", `${itemPath}.label`)}${inputField("链接", `${itemPath}.href`, { type: "url" })}</div>${advanced(inputField("ID", `${itemPath}.id`))}` }); } });
 
 const renderPublications = () => {
   const path = `${sectionPath("publications")}.items`;
-  return `${sectionSettings("publications")}${listEditor({ title: "论文列表", path, template: "publication", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `论文 ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("年份", `${itemPath}.year`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}</div>${localizedField("标题", `${itemPath}.title`)}${localizedField("发表场所", `${itemPath}.venue`)}${localizedField("说明", `${itemPath}.note`)}<div class="sublist">${renderAuthors(`${itemPath}.authors`)}</div><div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">预览媒体</h2>${teaserEditor(`${itemPath}.teaser`)}</div>${advanced(inputField("ID", `${itemPath}.id`))}` }); } })}`;
+  return `${sectionSettings("publications")}${listEditor({ title: "论文列表", path, template: "publication", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `论文 ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("年份", `${itemPath}.year`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}</div>${localizedField("标题", `${itemPath}.title`)}${localizedField("发表场所", `${itemPath}.venue`)}${localizedField("说明", `${itemPath}.note`)}<div class="sublist">${renderPublicationAuthors(`${itemPath}.authors`)}</div><div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">预览媒体</h2>${teaserEditor(`${itemPath}.teaser`)}</div>${advanced(inputField("ID", `${itemPath}.id`))}` }); } })}`;
 };
 
 const renderEducation = () => {
@@ -222,6 +269,23 @@ const syncResourceSection = () => {
   }));
 };
 
+const updateAuthorReferences = (from, to) => {
+  if (!from || from === to) return;
+  const publications = content.sections.find((section) => section.id === "publications");
+  publications?.items?.forEach((item) => {
+    item.authors?.forEach((author) => {
+      if (author.authorId === from) author.authorId = to;
+    });
+  });
+};
+
+const authorReferences = (id) => {
+  const publications = content.sections.find((section) => section.id === "publications");
+  return publications?.items
+    ?.filter((item) => item.authors?.some((author) => author.authorId === id))
+    .map((item) => item.title?.zh || item.title?.en || item.id) || [];
+};
+
 const renderResources = () => {
   const path = "resourcePage.views";
   const page = panel("资源页面", `${localizedField("页面标题", "resourcePage.title")}${localizedField("浏览器标题", "resourcePage.metaTitle")}${localizedField("页面描述", "resourcePage.description", { textarea: true })}${localizedField("页面介绍", "resourcePage.introduction", { textarea: true })}`, "资源分类与首页资源卡片由下方统一管理。")
@@ -229,7 +293,7 @@ const renderResources = () => {
   return `${sectionSettings("resources")}${page}${views}`;
 };
 
-const renderers = { basics: renderBasics, contact: renderContact, research: renderResearch, publications: renderPublications, education: renderEducation, projects: renderProjects, resources: renderResources };
+const renderers = { basics: renderBasics, contact: renderContact, research: renderResearch, publications: renderPublications, authors: renderAuthorDirectory, education: renderEducation, projects: renderProjects, resources: renderResources };
 
 const render = () => {
   const currentLabel = navigation.find(([id]) => id === activeView)[1];
@@ -364,12 +428,16 @@ const matchingCard = (target, path) => {
 app.addEventListener("input", (event) => {
   const control = event.target.closest("[data-path]");
   if (!control) return;
+  const previousValue = valueAt(control.dataset.path);
   const value = control.type === "checkbox"
     ? control.checked
     : control.dataset.valueKind === "list"
       ? control.value.split("\n").map((item) => item.trim()).filter(Boolean)
       : control.value;
   setAt(control.dataset.path, value);
+  if (/^authors\.\d+\.id$/.test(control.dataset.path)) {
+    updateAuthorReferences(previousValue, value);
+  }
   if (control.dataset.path.startsWith("resourcePage.views.")) syncResourceSection();
   validationErrors = [];
   markDirty();
@@ -471,6 +539,14 @@ app.addEventListener("click", (event) => {
       validationErrors = [`此列表至少需要保留 ${button.dataset.min} 项`];
       render();
       return;
+    }
+    if (listPath === "authors") {
+      const references = authorReferences(items[index].id);
+      if (references.length) {
+        validationErrors = [`无法删除仍被论文引用的作者：${references.join("、")}`];
+        render();
+        return;
+      }
     }
     if (!confirm("确定删除这一项吗？相关图片文件不会被删除。")) return;
     items.splice(index, 1);

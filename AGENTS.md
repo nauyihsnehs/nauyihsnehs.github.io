@@ -46,6 +46,7 @@ npm run build
 - Never commit `dist/` or create a separate deployment commit. Never force-push routine updates.
 - Before pushing, confirm a fast-forward update and run the relevant checks. After pushing, verify the workflow for the exact commit and the production page.
 - Git pushes may work while the local `gh` token is stale; re-authenticate with `gh auth login` when GitHub CLI operations fail.
+- The GitHub plugin is available independently of the local `gh` CLI; when direct repository lookup fails, search for the repository first and use its returned repository ID for subsequent verification.
 
 ## Known environment issue and remaining content
 

@@ -2,12 +2,12 @@
   "site": {
     "defaultLanguage": "en",
     "title": {
-      "en": "Your Name — Academic Homepage",
-      "zh": "你的名字 — 学术主页"
+      "en": "Shiyuan Shen - Homepage",
+      "zh": "申世源 - 主页"
     },
     "description": {
-      "en": "Research, education, selected publications, and personal projects by Your Name.",
-      "zh": "你的名字的研究方向、教育经历、代表论文与个人项目。"
+      "en": "-",
+      "zh": "-"
     }
   },
   "display": {
@@ -43,18 +43,18 @@
     ]
   },
   "profile": {
-    "initials": "YN",
+    "initials": "SS",
     "name": {
-      "en": "Your Name",
-      "zh": "你的名字"
+      "en": "Shiyuan Shen",
+      "zh": "申世源"
     },
     "role": {
-      "en": "Researcher in your field",
-      "zh": "你的研究领域 · 研究者"
+      "en": "PhD candidate",
+      "zh": "博士在读"
     },
     "introduction": {
-      "en": "I study the questions that sit between your primary field and its neighboring disciplines. Replace this sentence with a concise account of what you investigate and why it matters.",
-      "zh": "我关注你的主要研究领域及其相邻学科之间的问题。请将这段文字替换为你所研究的问题、采用的方法，以及它为什么重要。"
+      "en": "-",
+      "zh": "-"
     },
     "portrait": {
       "sources": [
@@ -63,11 +63,53 @@
         "content/profile/avatar-Mondrian.webp"
       ],
       "alt": {
-        "en": "Stylized portrait of Your Name",
-        "zh": "你的名字的风格化肖像"
+        "en": "-",
+        "zh": "-"
       }
     }
   },
+  "authors": [
+    {
+      "id": "your-name",
+      "name": "Shiyuan Shen",
+      "href": "https://nauyihsnehs.github.io/"
+    },
+    {
+      "id": "zhongyun-bao",
+      "name": "Zhongyun Bao",
+      "href": ""
+    },
+    {
+      "id": "xiangqian-shen",
+      "name": "Xiangqian Shen",
+      "href": ""
+    },
+    {
+      "id": "chao-liang",
+      "name": "Chao Liang",
+      "href": ""
+    },
+    {
+      "id": "chunxia-xiao",
+      "name": "Chunxia Xiao",
+      "href": ""
+    },
+    {
+      "id": "wenju-xu",
+      "name": "Wenju Xu",
+      "href": ""
+    },
+    {
+      "id": "hong-ding",
+      "name": "Hong Ding",
+      "href": ""
+    },
+    {
+      "id": "tenghui-lai",
+      "name": "Tenghui Lai",
+      "href": ""
+    }
+  ],
   "sections": [
     {
       "id": "contact",
@@ -81,21 +123,21 @@
           "id": "education-email",
           "enabled": true,
           "type": "education",
-          "address": "your.name@university.edu",
+          "address": "syshen@whu.edu.cn",
           "icon": "icons/maildotru.svg"
         },
         {
           "id": "personal-email",
           "enabled": true,
           "type": "personal",
-          "address": "your.name@example.com",
+          "address": "nauyihsnehs@gmail.com",
           "icon": "icons/gmail.svg"
         }
       ],
       "academicLinks": [
         {
           "id": "scholar",
-          "enabled": true,
+          "enabled": false,
           "platform": "scholar",
           "label": "Google Scholar",
           "href": "",
@@ -106,7 +148,7 @@
           "enabled": true,
           "platform": "orcid",
           "label": "ORCID",
-          "href": "",
+          "href": "https://orcid.org/my-orcid?orcid=0009-0007-2030-5564",
           "icon": "icons/orcid.svg"
         },
         {
@@ -114,7 +156,7 @@
           "enabled": true,
           "platform": "github",
           "label": "GitHub",
-          "href": "",
+          "href": "https://github.com/nauyihsnehs",
           "icon": "icons/github.svg"
         },
         {
@@ -122,7 +164,7 @@
           "enabled": true,
           "platform": "researchgate",
           "label": "ResearchGate",
-          "href": "",
+          "href": "https://www.researchgate.net/profile/Shiyuan-Shen-3",
           "icon": "icons/researchgate.svg"
         }
       ],
@@ -134,11 +176,11 @@
           "label": "QQ",
           "href": "",
           "icon": "icons/qq.svg",
-          "qr": "content/contact/qr-qq-placeholder.svg",
-          "account": "000000000",
+          "qr": "content/uploads/53da265e40922df35bc79142c3ab21c0-f4526d7e.webp",
+          "account": "303166463",
           "qrAlt": {
-            "en": "Non-scannable placeholder for a QQ QR code",
-            "zh": "不可扫描的 QQ 二维码占位图"
+            "en": "QQ QR code",
+            "zh": "QQ 二维码"
           }
         },
         {
@@ -148,16 +190,16 @@
           "label": "WeChat",
           "href": "",
           "icon": "icons/wechat.svg",
-          "qr": "content/contact/qr-wechat-placeholder.svg",
-          "account": "your-wechat-id",
+          "qr": "content/uploads/dedf442a4188ffc9c19a1b6929a9911c-9e6a158c.webp",
+          "account": "C9EACAC0D4B4",
           "qrAlt": {
-            "en": "Non-scannable placeholder for a WeChat QR code",
-            "zh": "不可扫描的微信二维码占位图"
+            "en": "WeChat QR code",
+            "zh": "微信二维码"
           }
         },
         {
           "id": "x",
-          "enabled": true,
+          "enabled": false,
           "platform": "x",
           "label": "X",
           "href": "",
@@ -167,16 +209,16 @@
         },
         {
           "id": "telegram",
-          "enabled": true,
+          "enabled": false,
           "platform": "telegram",
           "label": "Telegram",
           "href": "",
           "icon": "icons/telegram.svg",
-          "qr": "content/contact/qr-telegram-placeholder.svg",
-          "account": "@your-telegram-account",
+          "qr": "content/uploads/006e03fc46017e9c81b45d62a80a59a5-fc22e6d7.webp",
+          "account": "shi shen",
           "qrAlt": {
-            "en": "Non-scannable placeholder for a Telegram QR code",
-            "zh": "不可扫描的 Telegram 二维码占位图"
+            "en": "Telegram QR code",
+            "zh": "Telegram 二维码"
           }
         }
       ]
@@ -185,41 +227,10 @@
       "id": "research",
       "enabled": true,
       "title": {
-        "en": "Research Areas",
-        "zh": "研究领域"
+        "en": "Research Directions",
+        "zh": "研究方向"
       },
       "items": [
-        {
-          "id": "human-centered-ml",
-          "enabled": true,
-          "title": {
-            "en": "Human-Centered Machine Learning",
-            "zh": "以人为中心的机器学习"
-          },
-          "keywords": {
-            "en": [
-              "Interaction",
-              "Interpretability",
-              "Evaluation"
-            ],
-            "zh": [
-              "交互",
-              "可解释性",
-              "评估"
-            ]
-          },
-          "description": {
-            "en": "I study how machine-learning systems can communicate their behavior and support informed human decisions.",
-            "zh": "我关注机器学习系统如何解释其行为，并帮助人们做出有依据的判断。"
-          },
-          "image": {
-            "src": "content/shared/teaser-placeholder.svg",
-            "alt": {
-              "en": "Placeholder illustration for human-centered machine learning",
-              "zh": "以人为中心的机器学习示意图占位图"
-            }
-          }
-        },
         {
           "id": "multimodal-interaction",
           "enabled": true,
@@ -324,56 +335,73 @@
       },
       "items": [
         {
-          "id": "representative-paper",
+          "id": "illumination-explorer",
           "enabled": true,
-          "year": "20XX",
+          "year": "2026",
           "title": {
-            "en": "A representative paper title goes here",
-            "zh": "代表论文标题放在这里"
+            "en": "Illumination Explorer: All-Frequency Illumination Estimation via HEALPix-Guided Diffusion",
+            "zh": "Illumination Explorer：基于 HEALPix 引导扩散的全频光照估计"
           },
-          "titleUrl": "",
+          "titleUrl": "papars/illumination-explorer/",
           "authors": [
             {
-              "id": "your-name",
-              "name": "Your Name",
-              "href": ""
+              "id": "illumination-explorer-shiyuan-shen",
+              "authorId": "your-name",
+              "coFirst": true
             },
             {
-              "id": "coauthor-one",
-              "name": "Coauthor One",
-              "href": ""
+              "id": "illumination-explorer-zhongyun-bao",
+              "authorId": "zhongyun-bao",
+              "coFirst": true
             },
             {
-              "id": "coauthor-two",
-              "name": "Coauthor Two",
-              "href": ""
+              "id": "illumination-explorer-xiangqian-shen",
+              "authorId": "xiangqian-shen"
+            },
+            {
+              "id": "illumination-explorer-chao-liang",
+              "authorId": "chao-liang"
+            },
+            {
+              "id": "illumination-explorer-chunxia-xiao",
+              "authorId": "chunxia-xiao"
             }
           ],
           "venue": {
-            "en": "Conference or Journal Name",
-            "zh": "会议或期刊名称"
+            "en": "IEEE Transactions on Image Processing",
+            "zh": "IEEE Transactions on Image Processing"
           },
           "note": {
-            "en": "Selected paper",
-            "zh": "代表论文"
+            "en": "Early Access",
+            "zh": "在线优先发表"
           },
           "links": [
             {
               "id": "paper",
               "label": "Paper",
-              "href": ""
+              "href": "https://doi.org/10.1109/TIP.2026.3718440"
+            },
+            {
+              "id": "project",
+              "label": "Project",
+              "href": "papars/illumination-explorer/"
             },
             {
               "id": "code",
               "label": "Code",
               "href": ""
+            },
+            {
+              "id": "demo",
+              "label": "Demo",
+              "href": ""
             }
           ],
           "teaser": {
             "poster": "content/shared/teaser-placeholder.svg",
             "alt": {
-              "en": "Placeholder figure for the representative paper",
-              "zh": "代表论文的示意图占位图"
+              "en": "Placeholder figure for Illumination Explorer",
+              "zh": "Illumination Explorer 示意图占位图"
             },
             "motion": {
               "type": "image",
@@ -382,99 +410,144 @@
           }
         },
         {
-          "id": "oral-paper",
+          "id": "illumidiff",
           "enabled": true,
-          "year": "20XX",
+          "year": "2025",
           "title": {
-            "en": "Another publication with a clear, descriptive title",
-            "zh": "另一篇标题清晰、表意准确的论文"
+            "en": "IllumiDiff: Indoor Illumination Estimation From a Single Image With Diffusion Model",
+            "zh": "IllumiDiff：基于扩散模型的单幅图像室内光照估计"
           },
-          "titleUrl": "",
+          "titleUrl": "papars/illumidiff/",
           "authors": [
             {
-              "id": "coauthor-one",
-              "name": "Coauthor One",
-              "href": ""
+              "id": "illumidiff-shiyuan-shen",
+              "authorId": "your-name"
             },
             {
-              "id": "your-name",
-              "name": "Your Name",
-              "href": ""
+              "id": "illumidiff-zhongyun-bao",
+              "authorId": "zhongyun-bao"
             },
             {
-              "id": "coauthor-two",
-              "name": "Coauthor Two",
-              "href": ""
+              "id": "illumidiff-wenju-xu",
+              "authorId": "wenju-xu"
+            },
+            {
+              "id": "illumidiff-chunxia-xiao",
+              "authorId": "chunxia-xiao"
             }
           ],
           "venue": {
-            "en": "Conference or Journal Name",
-            "zh": "会议或期刊名称"
+            "en": "IEEE Transactions on Visualization and Computer Graphics",
+            "zh": "IEEE Transactions on Visualization and Computer Graphics"
           },
           "note": {
-            "en": "Oral presentation",
-            "zh": "口头报告"
+            "en": "31(10): 7752–7768",
+            "zh": "31(10)：7752–7768"
           },
           "links": [
             {
-              "id": "doi",
-              "label": "DOI",
-              "href": ""
-            }
-          ],
-          "teaser": {
-            "poster": "content/shared/teaser-placeholder.svg",
-            "alt": {
-              "en": "Placeholder figure for another publication",
-              "zh": "另一篇论文的示意图占位图"
+              "id": "paper",
+              "label": "Paper",
+              "href": "https://doi.org/10.1109/TVCG.2025.3553853"
             },
-            "motion": {
-              "type": "image",
-              "src": "content/shared/teaser-motion.svg"
-            }
-          }
-        },
-        {
-          "id": "earlier-work",
-          "enabled": true,
-          "year": "20XY",
-          "title": {
-            "en": "Earlier work that establishes the research trajectory",
-            "zh": "奠定研究脉络的早期工作"
-          },
-          "titleUrl": "",
-          "authors": [
-            {
-              "id": "your-name",
-              "name": "Your Name",
-              "href": ""
-            },
-            {
-              "id": "coauthor-one",
-              "name": "Coauthor One",
-              "href": ""
-            }
-          ],
-          "venue": {
-            "en": "Workshop, Preprint, or Journal",
-            "zh": "研讨会、预印本或期刊"
-          },
-          "note": {
-            "en": "Preprint",
-            "zh": "预印本"
-          },
-          "links": [
             {
               "id": "project",
               "label": "Project",
+              "href": "papars/illumidiff/"
+            },
+            {
+              "id": "code",
+              "label": "Code",
+              "href": ""
+            },
+            {
+              "id": "demo",
+              "label": "Demo",
               "href": ""
             }
           ],
           "teaser": {
             "poster": "content/shared/teaser-placeholder.svg",
             "alt": {
-              "en": "Placeholder figure for earlier work",
-              "zh": "早期工作的示意图占位图"
+              "en": "Placeholder figure for IllumiDiff",
+              "zh": "IllumiDiff 示意图占位图"
+            },
+            "motion": {
+              "type": "image",
+              "src": "content/shared/teaser-motion.svg"
+            }
+          }
+        },
+        {
+          "id": "stglight",
+          "enabled": true,
+          "year": "2025",
+          "title": {
+            "en": "STGlight: Online Indoor Lighting Estimation via Spatio-Temporal Gaussian Fusion",
+            "zh": "STGlight：基于时空高斯融合的在线室内光照估计"
+          },
+          "titleUrl": "papars/stglight/",
+          "authors": [
+            {
+              "id": "stglight-shiyuan-shen",
+              "authorId": "your-name"
+            },
+            {
+              "id": "stglight-zhongyun-bao",
+              "authorId": "zhongyun-bao"
+            },
+            {
+              "id": "stglight-hong-ding",
+              "authorId": "hong-ding"
+            },
+            {
+              "id": "stglight-wenju-xu",
+              "authorId": "wenju-xu"
+            },
+            {
+              "id": "stglight-tenghui-lai",
+              "authorId": "tenghui-lai"
+            },
+            {
+              "id": "stglight-chunxia-xiao",
+              "authorId": "chunxia-xiao"
+            }
+          ],
+          "venue": {
+            "en": "ACM Transactions on Graphics",
+            "zh": "ACM Transactions on Graphics"
+          },
+          "note": {
+            "en": "44(6): 1–14",
+            "zh": "44(6)：1–14"
+          },
+          "links": [
+            {
+              "id": "paper",
+              "label": "Paper",
+              "href": "https://doi.org/10.1145/3763350"
+            },
+            {
+              "id": "project",
+              "label": "Project",
+              "href": "papars/stglight/"
+            },
+            {
+              "id": "code",
+              "label": "Code",
+              "href": ""
+            },
+            {
+              "id": "demo",
+              "label": "Demo",
+              "href": ""
+            }
+          ],
+          "teaser": {
+            "poster": "content/shared/teaser-placeholder.svg",
+            "alt": {
+              "en": "Placeholder figure for STGlight",
+              "zh": "STGlight 示意图占位图"
             },
             "motion": {
               "type": "image",
@@ -495,86 +568,103 @@
         {
           "id": "graduate-education",
           "enabled": true,
-          "startDate": "20XX-09",
-          "endDate": "20XY-06",
+          "startDate": "2024-06",
+          "endDate": "2028-06",
           "institution": {
-            "en": "University or Institute",
-            "zh": "大学或研究机构"
+            "en": "Wuhan University",
+            "zh": "武汉大学"
           },
           "degree": {
-            "en": "Ph.D. in Your Discipline",
-            "zh": "你的专业 · 博士"
+            "en": "Ph.D.",
+            "zh": "哲学博士"
           },
           "detail": {
-            "en": "Advisor: Name · City, Country",
-            "zh": "导师：姓名 · 城市，国家"
+            "en": "Computer Science and Technology",
+            "zh": "计算机科学与技术"
           },
-          "highlights": [
-            {
-              "id": "honor",
-              "text": {
-                "en": "Recipient of an academic honor or fellowship",
-                "zh": "曾获学术荣誉或奖学金"
-              },
-              "href": ""
-            },
-            {
-              "id": "thesis",
-              "text": {
-                "en": "Thesis: A concise placeholder thesis title",
-                "zh": "毕设：简洁准确的论文题目占位文字"
-              },
-              "href": ""
-            }
-          ],
-          "logo": "content/education/education-logo-1.svg",
+          "highlights": [],
+          "logo": "content/uploads/2022-3fdd0376.webp",
           "logoAlt": {
-            "en": "Placeholder logo for University or Institute",
-            "zh": "大学或研究机构的校徽占位图"
+            "en": "WHU logo",
+            "zh": "武汉大学校徽"
           },
-          "institutionUrl": ""
+          "institutionUrl": "https://cs.whu.edu.cn/"
         },
         {
           "id": "previous-education",
           "enabled": true,
-          "startDate": "20XX-09",
-          "endDate": "20XY-06",
+          "startDate": "2022-09",
+          "endDate": "2024-06",
           "institution": {
-            "en": "Previous University",
-            "zh": "此前就读大学"
+            "en": "Wuhan University",
+            "zh": "武汉大学"
           },
           "degree": {
-            "en": "B.Sc. or M.Sc. in Your Discipline",
-            "zh": "你的专业 · 学士或硕士"
+            "en": "Master of Engineering",
+            "zh": "工程硕士"
           },
           "detail": {
-            "en": "Honors or relevant concentration · City, Country",
-            "zh": "荣誉或相关方向 · 城市，国家"
+            "en": "Electronic Information",
+            "zh": "电子信息"
           },
           "highlights": [
             {
-              "id": "distinction",
-              "text": {
-                "en": "Graduated with an academic distinction",
-                "zh": "以优异成绩毕业"
-              },
-              "href": ""
-            },
-            {
               "id": "thesis",
               "text": {
-                "en": "Thesis: An earlier project or dissertation title",
-                "zh": "毕设：早期项目或学位论文题目"
+                "en": "Thesis: Lighting Estimation for Indoor Images and Videos",
+                "zh": "毕设：室内图像与视频的光照估计研究"
               },
               "href": ""
             }
           ],
-          "logo": "content/education/education-logo-2.svg",
+          "logo": "content/uploads/2022-5fd9e03d.webp",
           "logoAlt": {
-            "en": "Placeholder logo for Previous University",
-            "zh": "此前就读大学的校徽占位图"
+            "en": "WHU logo",
+            "zh": "武汉大学校徽"
           },
-          "institutionUrl": ""
+          "institutionUrl": "https://cse.whu.edu.cn/"
+        },
+        {
+          "id": "education-msen08kq-eaop",
+          "enabled": true,
+          "startDate": "2018-09",
+          "endDate": "2022-06",
+          "institution": {
+            "zh": "河南大学",
+            "en": "Henan University"
+          },
+          "degree": {
+            "zh": "工学学士",
+            "en": "Bachelor of Software Engineering"
+          },
+          "detail": {
+            "zh": "专业或方向",
+            "en": "Programme or field"
+          },
+          "highlights": [
+            {
+              "id": "highlight-msenihjb-vhr4",
+              "text": {
+                "zh": "河南大学奖学金 × 1",
+                "en": "Henan University Scholarship × 1"
+              },
+              "href": ""
+            },
+            {
+              "id": "highlight-msenkqzf-vg6q",
+              "text": {
+                "zh": "河南大学三好学生 × 3",
+                "en": "Henan University Merit Student × 3"
+              },
+              "href": ""
+            }
+          ],
+          "logo": "content/uploads/image-583fd5c4.webp",
+          "logoAlt": {
+            "zh": "河南大学校徽",
+            "en": "HENU logo"
+          },
+          "institutionUrl": "https://software.henu.edu.cn/"
         }
       ]
     },
@@ -967,6 +1057,14 @@
       "en": "Publication links",
       "zh": "论文链接"
     },
+    "coFirst": {
+      "en": "Co-first author",
+      "zh": "共同第一作者"
+    },
+    "projectPageIntro": {
+      "en": "Project materials and implementation details will be added here.",
+      "zh": "项目材料与实现细节将在这里补充。"
+    },
     "projectLinks": {
       "en": "Project links",
       "zh": "项目链接"
@@ -1042,14 +1140,6 @@
     "cyclePortrait": {
       "en": "Show next portrait",
       "zh": "切换下一张肖像"
-    },
-    "previousResearch": {
-      "en": "Show previous research area",
-      "zh": "显示上一个研究领域"
-    },
-    "nextResearch": {
-      "en": "Show next research area",
-      "zh": "显示下一个研究领域"
     },
     "showMotion": {
       "en": "Play publication preview",
