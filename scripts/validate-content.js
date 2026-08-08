@@ -24,15 +24,31 @@ const supportedModes = new Set(["auto", "light", "dark"]);
 const imageExtensions = new Set([".avif", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"]);
 const videoExtensions = new Set([".mp4", ".webm"]);
 
-const fail = (field, message) => errors.push(`${field}: ${message}`);
+const fail = (field, code, params = {}) => errors.push({ field, code, params });
 const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-if (!isObject(content)) return ["content: must be an object"];
+if (!isObject(content)) return [{ field: "content", code: "object", params: {} }];
+
+const rejectLanguageFields = (value, field = "") => {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => rejectLanguageFields(item, `${field}[${index}]`));
+    return;
+  }
+  if (!isObject(value)) return;
+  Object.entries(value).forEach(([key, item]) => {
+    const childField = field ? `${field}.${key}` : key;
+    if (key === "en" || key === "zh") {
+      fail(childField, "legacyLanguageField", { key });
+      return;
+    }
+    rejectLanguageFields(item, childField);
+  });
+};
 
 const requiredString = (value, field) => {
   if (typeof value !== "string" || !value.trim()) {
-    fail(field, "must be a non-empty string");
+    fail(field, "requiredString");
     return false;
   }
   return true;
@@ -40,63 +56,45 @@ const requiredString = (value, field) => {
 
 const optionalString = (value, field) => {
   if (typeof value !== "string") {
-    fail(field, "must be a string");
+    fail(field, "string");
     return false;
   }
   return true;
 };
 
-const localized = (value, field) => {
-  if (!isObject(value)) {
-    fail(field, "must be an object with en and zh values");
+const stringList = (value, field) => {
+  if (!Array.isArray(value) || !value.length) {
+    fail(field, "nonEmptyArray");
     return;
   }
-  requiredString(value.en, `${field}.en`);
-  requiredString(value.zh, `${field}.zh`);
-};
-
-const localizedList = (value, field) => {
-  if (!isObject(value)) {
-    fail(field, "must be an object with en and zh arrays");
-    return;
-  }
-  for (const language of ["en", "zh"]) {
-    const values = value[language];
-    if (!Array.isArray(values) || !values.length) {
-      fail(`${field}.${language}`, "must be a non-empty array");
-      continue;
-    }
-    values.forEach((item, index) =>
-      requiredString(item, `${field}.${language}[${index}]`),
-    );
-  }
+  value.forEach((item, index) => requiredString(item, `${field}[${index}]`));
 };
 
 const enabled = (value, field) => {
-  if (typeof value !== "boolean") fail(field, "must be true or false");
+  if (typeof value !== "boolean") fail(field, "boolean");
 };
 
 const identifier = (value, field) => {
   if (!requiredString(value, field)) return;
   if (!/^[a-z][a-z0-9-]*$/.test(value)) {
-    fail(field, "must use lowercase letters, digits, and hyphens");
+    fail(field, "identifier");
   }
 };
 
 const list = (value, field, validate) => {
   if (!Array.isArray(value)) {
-    fail(field, "must be an array");
+    fail(field, "array");
     return;
   }
   const ids = new Set();
   value.forEach((item, index) => {
     const itemField = `${field}[${index}]`;
     if (!isObject(item)) {
-      fail(itemField, "must be an object");
+      fail(itemField, "object");
       return;
     }
     identifier(item.id, `${itemField}.id`);
-    if (ids.has(item.id)) fail(`${itemField}.id`, `duplicate id ${item.id}`);
+    if (ids.has(item.id)) fail(`${itemField}.id`, "duplicateId", { id: item.id });
     ids.add(item.id);
     validate(item, itemField);
   });
@@ -106,46 +104,46 @@ const asset = (value, field, optional = false) => {
   if (optional && value === "") return;
   if (!requiredString(value, field)) return;
   if (path.isAbsolute(value) || value.split("/").includes("..")) {
-    fail(field, "must be relative to public/ and may not contain ..");
+    fail(field, "relativeAsset");
     return;
   }
   const absolute = path.resolve(publicRoot, value);
   const insidePublic = absolute.startsWith(`${path.resolve(publicRoot)}${path.sep}`);
   if (!insidePublic) {
-    fail(field, "resolves outside public/");
+    fail(field, "outsidePublic");
     return;
   }
   if (!existsSync(absolute) || !statSync(absolute).isFile()) {
-    fail(field, `missing file public/${value}`);
+    fail(field, "missingAsset", { value });
   }
 };
 
 const assetList = (values, field) => {
   if (!Array.isArray(values) || values.length < 2) {
-    fail(field, "must be an array with at least two assets");
+    fail(field, "assetList");
     return;
   }
-  if (new Set(values).size !== values.length) fail(field, "may not contain duplicates");
+  if (new Set(values).size !== values.length) fail(field, "duplicateAsset");
   values.forEach((value, index) => asset(value, `${field}[${index}]`));
 };
 
 const href = (value, field) => {
   if (!optionalString(value, field)) return;
   if (!value) return;
-  if (value !== value.trim()) fail(field, "may not have surrounding whitespace");
+  if (value !== value.trim()) fail(field, "whitespace");
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) {
     try {
       const url = new URL(value);
       if (!["http:", "https:"].includes(url.protocol)) {
-        fail(field, "must use http or https");
+        fail(field, "httpOnly");
       }
     } catch {
-      fail(field, "must be a valid URL");
+      fail(field, "validUrl");
     }
     return;
   }
   if (value.startsWith("//")) {
-    fail(field, "scheme-relative URLs are not allowed");
+    fail(field, "noSchemeRelative");
     return;
   }
   const relative = value.replace(/^\.\//, "");
@@ -163,20 +161,20 @@ const href = (value, field) => {
   ) {
     return;
   }
-  fail(field, `missing file public/${relative}`);
+  fail(field, "missingAsset", { value: relative });
 };
 
 const email = (value, field) => {
   if (!requiredString(value, field)) return;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    fail(field, "must be a valid email address");
+    fail(field, "validEmail");
   }
 };
 
 const date = (value, field) => {
   if (!requiredString(value, field)) return false;
   if (!/^(?:\d{4}|20X[X-Y])-(?:0[1-9]|1[0-2])$/.test(value)) {
-    fail(field, "must use YYYY-MM; 20XX/20XY are allowed placeholders");
+    fail(field, "dateFormat");
     return false;
   }
   return /^\d{4}-/.test(value);
@@ -184,9 +182,9 @@ const date = (value, field) => {
 
 const chronological = (start, end, field) => {
   const realStart = date(start, `${field}.startDate`);
-  const realEnd = date(end, `${field}.endDate`);
+  const realEnd = end === "TBD" ? false : date(end, `${field}.endDate`);
   if (realStart && realEnd && start > end) {
-    fail(`${field}.endDate`, "must not be earlier than startDate");
+    fail(`${field}.endDate`, "chronological");
   }
 };
 
@@ -208,25 +206,25 @@ const authorIds = new Set(
 
 const teaser = (value, field) => {
   if (!isObject(value)) {
-    fail(field, "must be an object");
+    fail(field, "object");
     return;
   }
   asset(value.poster, `${field}.poster`);
-  localized(value.alt, `${field}.alt`);
+  requiredString(value.alt, `${field}.alt`);
   if (!value.motion) return;
   if (!isObject(value.motion)) {
-    fail(`${field}.motion`, "must be an object");
+    fail(`${field}.motion`, "object");
     return;
   }
   if (!["image", "video"].includes(value.motion.type)) {
-    fail(`${field}.motion.type`, "must be image or video");
+    fail(`${field}.motion.type`, "motionType");
   }
   if (!requiredString(value.motion.src, `${field}.motion.src`)) return;
   asset(value.motion.src, `${field}.motion.src`);
   const extension = path.extname(value.motion.src).toLowerCase();
   const allowed = value.motion.type === "video" ? videoExtensions : imageExtensions;
   if (!allowed.has(extension)) {
-    fail(`${field}.motion.src`, `extension does not match ${value.motion.type}`);
+    fail(`${field}.motion.src`, "motionSourceType", { type: value.motion.type });
   }
 };
 
@@ -235,7 +233,7 @@ const validateContact = (section, field) => {
     enabled(item.enabled, `${itemField}.enabled`);
     requiredString(item.type, `${itemField}.type`);
     if (!content.ui[`${item.type}Email`]) {
-      fail(`${itemField}.type`, `missing ui.${item.type}Email label`);
+      fail(`${itemField}.type`, "missingUiLabel", { key: `${item.type}Email` });
     }
     email(item.address, `${itemField}.address`);
     asset(item.icon, `${itemField}.icon`);
@@ -256,7 +254,7 @@ const validateContact = (section, field) => {
     optionalString(item.account, `${itemField}.account`);
     if (item.qr) {
       requiredString(item.account, `${itemField}.account`);
-      localized(item.qrAlt, `${itemField}.qrAlt`);
+      requiredString(item.qrAlt, `${itemField}.qrAlt`);
     }
   });
 };
@@ -266,19 +264,19 @@ const validateResearch = (section, field) => {
     Array.isArray(section.items) &&
     section.items.filter((item) => isObject(item) && item.enabled).length !== 3
   ) {
-    fail(`${field}.items`, "must contain exactly three enabled items");
+    fail(`${field}.items`, "exactlyResearchItems");
   }
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
-    localized(item.title, `${itemField}.title`);
-    localizedList(item.keywords, `${itemField}.keywords`);
-    localized(item.description, `${itemField}.description`);
+    requiredString(item.title, `${itemField}.title`);
+    stringList(item.keywords, `${itemField}.keywords`);
+    requiredString(item.description, `${itemField}.description`);
     if (!isObject(item.image)) {
-      fail(`${itemField}.image`, "must be an object");
+      fail(`${itemField}.image`, "object");
       return;
     }
     asset(item.image.src, `${itemField}.image.src`);
-    localized(item.image.alt, `${itemField}.image.alt`);
+    requiredString(item.image.alt, `${itemField}.image.alt`);
   });
 };
 
@@ -287,26 +285,27 @@ const validatePublications = (section, field) =>
     enabled(item.enabled, `${itemField}.enabled`);
     if (!requiredString(item.year, `${itemField}.year`)) return;
     if (!/^(?:\d{4}|20X[X-Y])$/.test(item.year)) {
-      fail(`${itemField}.year`, "must be a four-digit year or 20XX/20XY placeholder");
+      fail(`${itemField}.year`, "yearFormat");
     }
-    localized(item.title, `${itemField}.title`);
+    requiredString(item.venueShort, `${itemField}.venueShort`);
+    requiredString(item.title, `${itemField}.title`);
     href(item.titleUrl, `${itemField}.titleUrl`);
     const authorIdsInPublication = new Set();
     list(item.authors, `${itemField}.authors`, (author, authorField) => {
       identifier(author.authorId, `${authorField}.authorId`);
       if (!authorIds.has(author.authorId)) {
-        fail(`${authorField}.authorId`, `unknown author ${author.authorId}`);
+        fail(`${authorField}.authorId`, "unknownAuthor", { id: author.authorId });
       }
       if (authorIdsInPublication.has(author.authorId)) {
-        fail(`${authorField}.authorId`, `duplicate author ${author.authorId}`);
+        fail(`${authorField}.authorId`, "duplicateAuthor", { id: author.authorId });
       }
       authorIdsInPublication.add(author.authorId);
       if (author.coFirst !== undefined) {
         enabled(author.coFirst, `${authorField}.coFirst`);
       }
     });
-    localized(item.venue, `${itemField}.venue`);
-    localized(item.note, `${itemField}.note`);
+    requiredString(item.venue, `${itemField}.venue`);
+    requiredString(item.note, `${itemField}.note`);
     linkList(item.links, `${itemField}.links`);
     teaser(item.teaser, `${itemField}.teaser`);
   });
@@ -315,24 +314,24 @@ const validateEducation = (section, field) =>
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
     chronological(item.startDate, item.endDate, itemField);
-    localized(item.institution, `${itemField}.institution`);
-    localized(item.degree, `${itemField}.degree`);
-    localized(item.detail, `${itemField}.detail`);
+    requiredString(item.institution, `${itemField}.institution`);
+    requiredString(item.degree, `${itemField}.degree`);
+    requiredString(item.detail, `${itemField}.detail`);
     list(item.highlights, `${itemField}.highlights`, (highlight, highlightField) => {
-      localized(highlight.text, `${highlightField}.text`);
+      requiredString(highlight.text, `${highlightField}.text`);
       href(highlight.href, `${highlightField}.href`);
     });
     asset(item.logo, `${itemField}.logo`);
-    localized(item.logoAlt, `${itemField}.logoAlt`);
+    requiredString(item.logoAlt, `${itemField}.logoAlt`);
     href(item.institutionUrl, `${itemField}.institutionUrl`);
   });
 
 const validateProjects = (section, field) =>
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
-    localized(item.title, `${itemField}.title`);
+    requiredString(item.title, `${itemField}.title`);
     href(item.titleUrl, `${itemField}.titleUrl`);
-    localized(item.description, `${itemField}.description`);
+    requiredString(item.description, `${itemField}.description`);
     linkList(item.links, `${itemField}.links`);
     teaser(item.teaser, `${itemField}.teaser`);
   });
@@ -340,38 +339,38 @@ const validateProjects = (section, field) =>
 const validateResources = (section, field) =>
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
-    localized(item.title, `${itemField}.title`);
+    requiredString(item.title, `${itemField}.title`);
   });
 
 const validateResourcePage = (value, field) => {
   if (!isObject(value)) {
-    fail(field, "must be an object");
+    fail(field, "object");
     return;
   }
-  localized(value.title, `${field}.title`);
-  localized(value.metaTitle, `${field}.metaTitle`);
-  localized(value.description, `${field}.description`);
-  localized(value.introduction, `${field}.introduction`);
+  requiredString(value.title, `${field}.title`);
+  requiredString(value.metaTitle, `${field}.metaTitle`);
+  requiredString(value.description, `${field}.description`);
+  requiredString(value.introduction, `${field}.introduction`);
   if (
     !Array.isArray(value.views) ||
     !value.views.some((view) => isObject(view) && view.enabled)
   ) {
-    fail(`${field}.views`, "must contain at least one enabled view");
+    fail(`${field}.views`, "atLeastOneView");
   }
   list(value.views, `${field}.views`, (view, viewField) => {
     enabled(view.enabled, `${viewField}.enabled`);
-    localized(view.title, `${viewField}.title`);
-    localized(view.description, `${viewField}.description`);
+    requiredString(view.title, `${viewField}.title`);
+    requiredString(view.description, `${viewField}.description`);
     if (
       !Array.isArray(view.items) ||
       !view.items.some((item) => isObject(item) && item.enabled)
     ) {
-      fail(`${viewField}.items`, "must contain at least one enabled item");
+      fail(`${viewField}.items`, "atLeastOneItem");
     }
     list(view.items, `${viewField}.items`, (item, itemField) => {
       enabled(item.enabled, `${itemField}.enabled`);
-      localized(item.title, `${itemField}.title`);
-      localized(item.description, `${itemField}.description`);
+      requiredString(item.title, `${itemField}.title`);
+      requiredString(item.description, `${itemField}.description`);
       href(item.href, `${itemField}.href`);
     });
   });
@@ -386,40 +385,27 @@ const sectionValidators = {
   resources: validateResources,
 };
 
-localized(content.site.title, "site.title");
-localized(content.site.description, "site.description");
-requiredString(content.site.defaultLanguage, "site.defaultLanguage");
-localized(content.profile.name, "profile.name");
-localized(content.profile.role, "profile.role");
-localized(content.profile.introduction, "profile.introduction");
+rejectLanguageFields(content);
+requiredString(content.site.title, "site.title");
+requiredString(content.site.description, "site.description");
+requiredString(content.profile.name, "profile.name");
+requiredString(content.profile.role, "profile.role");
+requiredString(content.profile.introduction, "profile.introduction");
 requiredString(content.profile.initials, "profile.initials");
 assetList(content.profile.portrait.sources, "profile.portrait.sources");
-localized(content.profile.portrait.alt, "profile.portrait.alt");
+requiredString(content.profile.portrait.alt, "profile.portrait.alt");
 validateAuthors(content.authors, "authors");
 validateResourcePage(content.resourcePage, "resourcePage");
 
-list(content.display.languages, "display.languages", (item, field) => {
-  requiredString(item.label, `${field}.label`);
-  requiredString(item.htmlLang, `${field}.htmlLang`);
-  requiredString(item.locale, `${field}.locale`);
-});
-const languageIds = new Set(content.display.languages?.map(({ id }) => id));
-if (!languageIds.has(content.site.defaultLanguage)) {
-  fail("site.defaultLanguage", "must exist in display.languages");
-}
-for (const language of ["en", "zh"]) {
-  if (!languageIds.has(language)) fail("display.languages", `missing ${language}`);
-}
-
 const validateChoiceList = (values, field, supported) => {
   if (!Array.isArray(values) || !values.length) {
-    fail(field, "must be a non-empty array");
+    fail(field, "nonEmptyArray");
     return;
   }
   const unique = new Set(values);
-  if (unique.size !== values.length) fail(field, "may not contain duplicates");
+  if (unique.size !== values.length) fail(field, "duplicateAsset");
   values.forEach((value, index) => {
-    if (!supported.has(value)) fail(`${field}[${index}]`, `unsupported value ${value}`);
+    if (!supported.has(value)) fail(`${field}[${index}]`, "unsupportedChoice", { value });
   });
 };
 
@@ -429,13 +415,13 @@ if (
   Array.isArray(content.display.themes) &&
   !content.display.themes.includes(content.display.defaultTheme)
 ) {
-  fail("display.defaultTheme", "must exist in display.themes");
+  fail("display.defaultTheme", "defaultChoice", { field: "display.themes" });
 }
 if (
   Array.isArray(content.display.modes) &&
   !content.display.modes.includes(content.display.defaultMode)
 ) {
-  fail("display.defaultMode", "must exist in display.modes");
+  fail("display.defaultMode", "defaultChoice", { field: "display.modes" });
 }
 
 const requiredUi = [
@@ -451,7 +437,6 @@ const requiredUi = [
   "coFirst",
   "projectPageIntro",
   "projectLinks",
-  "language",
   "theme",
   "mode",
   "settings",
@@ -471,13 +456,13 @@ const requiredUi = [
   ...(Array.isArray(content.display.themes) ? content.display.themes : []),
   ...(Array.isArray(content.display.modes) ? content.display.modes : []),
 ];
-new Set(requiredUi).forEach((key) => localized(content.ui[key], `ui.${key}`));
+new Set(requiredUi).forEach((key) => requiredString(content.ui[key], `ui.${key}`));
 
 list(content.sections, "sections", (section, field) => {
   enabled(section.enabled, `${field}.enabled`);
-  localized(section.title, `${field}.title`);
+  requiredString(section.title, `${field}.title`);
   if (!supportedSections.has(section.id)) {
-    fail(`${field}.id`, `unsupported section ${section.id}`);
+    fail(`${field}.id`, "unsupportedSection", { id: section.id });
     return;
   }
   sectionValidators[section.id](section, field);
@@ -489,21 +474,21 @@ const viewIds = content.resourcePage?.views?.map(({ id }) => id) ?? [];
 if (resourceIds.join("|") !== viewIds.join("|")) {
   fail(
     "resourcePage.views",
-    "IDs and order must match the homepage resources section",
+    "resourceIds",
   );
 }
 resourceSection?.items?.forEach((item, index) => {
   if (item.enabled !== content.resourcePage?.views?.[index]?.enabled) {
     fail(
       `resourcePage.views[${index}].enabled`,
-      "must match the corresponding homepage resource",
+      "resourceEnabled",
     );
   }
 });
 
 const configuredSections = new Set(content.sections?.map(({ id }) => id));
 supportedSections.forEach((id) => {
-  if (!configuredSections.has(id)) fail("sections", `missing ${id} section`);
+  if (!configuredSections.has(id)) fail("sections", "missingSection", { id });
 });
 
 return errors;

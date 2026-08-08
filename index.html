@@ -33,13 +33,8 @@
         const r = document.documentElement;
         const t = localStorage.getItem("academic-theme");
         const m = localStorage.getItem("academic-color-mode");
-        const l = localStorage.getItem("academic-language");
         if (t) r.dataset.theme = t;
         if (m) r.dataset.mode = m;
-        if (l && l !== r.lang) {
-          r.style.visibility = "hidden";
-          setTimeout(() => (r.style.visibility = ""), 500);
-        }
         r.dataset.resolvedMode =
           m === "dark" ||
           (m !== "light" && matchMedia("(prefers-color-scheme:dark)").matches)

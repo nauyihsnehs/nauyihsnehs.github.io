@@ -6,6 +6,9 @@ const escape = (value) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
 
+const publicationYear = (item) =>
+  `${escape(item.venueShort)} ${escape(item.year)}`;
+
 const icons = {
   arrow: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M6 3h7v7"/></svg>',
   forward: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></svg>',
@@ -47,87 +50,57 @@ const resolveAuthors = (content, items) => {
 };
 
 const createPage = (content, buildTime, metadata) => {
-  const defaultLanguage = content.site.defaultLanguage;
-  const alternateLanguage = content.display.languages.find(
-    ({ id }) => id !== defaultLanguage,
-  ).id;
-  const translations = [];
-  const index = (value) => {
-    translations.push(
-      typeof value === "string" ? value : value[alternateLanguage],
-    );
-    return translations.length - 1;
-  };
   const text = (value, tag = "span", attributes = "") =>
-    `<${tag}${attributes} data-i="${index(value)}">${escape(value[defaultLanguage])}</${tag}>`;
+    `<${tag}${attributes}>${escape(value)}</${tag}>`;
   const attribute = (value, name) =>
-    `data-i="${index(value)}" data-ia="${name}" ${name}="${escape(value[defaultLanguage])}"`;
+    `${name}="${escape(value)}"`;
   const enabled = (items) => items.filter((item) => item.enabled);
   const settings = `
     <aside class="settings" data-settings data-open="false" data-pinned="false">
-      <button class="settings-toggle" type="button" data-settings-toggle aria-label="${escape(content.ui.settings[defaultLanguage])}" aria-expanded="false" aria-controls="settings-panel">${icons.gear}</button>
+      <button class="settings-toggle" type="button" data-settings-toggle data-open-label="${escape(content.ui.settings)}" data-close-label="${escape(content.ui.closeSettings)}" aria-label="${escape(content.ui.settings)}" aria-expanded="false" aria-controls="settings-panel">${icons.gear}</button>
       <div class="settings-panel" id="settings-panel" role="group" ${attribute(content.ui.settings, "aria-label")}>
-        <div class="settings-row">${text(content.ui.language)}<div class="control-group">${content.display.languages.map(({ id, label }) => `<button type="button" data-language="${id}" aria-pressed="${id === defaultLanguage}">${escape(label)}</button>`).join("")}</div></div>
-        <div class="settings-row">${text(content.ui.theme)}<div class="control-group theme-group">${content.display.themes.map((value) => `<button class="theme-option" type="button" data-theme="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value][defaultLanguage])}" aria-pressed="${value === content.display.defaultTheme}">${themeIcons[value]}</button>`).join("")}</div></div>
-        <div class="settings-row">${text(content.ui.mode)}<div class="control-group mode-group">${content.display.modes.map((value) => `<button class="mode-option" type="button" data-mode="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value][defaultLanguage])}" aria-pressed="${value === content.display.defaultMode}">${modeIcons[value]}</button>`).join("")}</div></div>
+        <div class="settings-row">${text(content.ui.theme)}<div class="control-group theme-group">${content.display.themes.map((value) => `<button class="theme-option" type="button" data-theme="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultTheme}">${themeIcons[value]}</button>`).join("")}</div></div>
+        <div class="settings-row">${text(content.ui.mode)}<div class="control-group mode-group">${content.display.modes.map((value) => `<button class="mode-option" type="button" data-mode="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultMode}">${modeIcons[value]}</button>`).join("")}</div></div>
       </div>
     </aside>`;
   const render = (main, className = "") => {
-    const labels = {
-      settings: content.ui.settings,
-      closeSettings: content.ui.closeSettings,
-      replaceLink: content.ui.replaceLink,
-      title: metadata.title,
-      description: metadata.description,
-    };
     const body = `
-      <a class="skip-link" id="skip-link" href="#main" data-i="${index(content.ui.skip)}">${escape(content.ui.skip[defaultLanguage])}</a>
-      <div class="floating-tools">${settings}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop[defaultLanguage])}">${icons.up}</a></div>
+      <a class="skip-link" id="skip-link" href="#main" ${attribute(content.ui.skip, "aria-label")}>${escape(content.ui.skip)}</a>
+      <div class="floating-tools">${settings}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a></div>
       <main id="main" class="page-shell${className ? ` ${className}` : ""}">
         ${main}
         <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${buildTime}"></time></span></footer>
       </main>
-      <script id="i18n" type="application/json">${JSON.stringify({
-        translations,
-        labels,
-        languages: content.display.languages,
-        defaultLanguage,
-        alternateLanguage,
-      }).replaceAll("<", "\\u003c")}</script>`;
+      `;
     return {
       body,
-      title: metadata.title[defaultLanguage],
-      description: metadata.description[defaultLanguage],
-      htmlLang: content.display.languages.find(({ id }) => id === defaultLanguage)
-        .htmlLang,
+      title: metadata.title,
+      description: metadata.description,
+      htmlLang: "en",
       theme: content.display.defaultTheme,
       mode: content.display.defaultMode,
     };
   };
-  return { alternateLanguage, attribute, defaultLanguage, enabled, index, render, text };
+  return { attribute, enabled, render, text };
 };
 
 export const renderSite = (content, buildTime) => {
-  const {
-    alternateLanguage,
-    attribute,
-    defaultLanguage,
-    enabled,
-    index,
-    render,
-    text,
-  } = createPage(content, buildTime, content.site);
+  const { attribute, enabled, render, text } = createPage(
+    content,
+    buildTime,
+    content.site,
+  );
   const asset = (path) => escape(path);
   const contactIcon = (icon) =>
     `<span class="contact-icon" aria-hidden="true" style="--contact-icon:url('/${asset(icon)}')"></span>`;
   const externalIcon = ({ platform, label, href, icon }) =>
     href
       ? `<a class="profile-icon-link" data-platform="${platform}" href="${escape(href)}" target="_blank" rel="noreferrer" aria-label="${escape(label)}" title="${escape(label)}">${contactIcon(icon)}</a>`
-      : `<span class="profile-icon-link profile-icon-link--empty" data-platform="${platform}" data-empty-label="${escape(label)}" role="img" aria-label="${escape(label)}" title="${escape(label)}: ${escape(content.ui.replaceLink[defaultLanguage])}">${contactIcon(icon)}</span>`;
+      : `<span class="profile-icon-link profile-icon-link--empty" data-platform="${platform}" data-empty-label="${escape(label)}" role="img" aria-label="${escape(label)}" title="${escape(label)}: ${escape(content.ui.replaceLink)}">${contactIcon(icon)}</span>`;
   const popover = (item) => `
     <template data-contact-template="${item.platform}">
       <div class="profile-contact-popover" id="contact-popover-${item.platform}" data-contact-popover role="dialog" aria-modal="false" aria-labelledby="contact-popover-title-${item.platform}">
-        <button class="contact-popover-close" type="button" data-contact-close ${attribute(content.ui.closeContact, "aria-label")} title="${escape(content.ui.closeContact[defaultLanguage])}">×</button>
+        <button class="contact-popover-close" type="button" data-contact-close ${attribute(content.ui.closeContact, "aria-label")} title="${escape(content.ui.closeContact)}">×</button>
         <strong id="contact-popover-title-${item.platform}">${escape(item.label)}</strong>
         <img src="./${asset(item.qr)}" ${attribute(item.qrAlt, "alt")} width="160" height="160" loading="lazy" decoding="async"/>
         <span class="contact-account">${escape(item.account)}</span>
@@ -146,7 +119,7 @@ export const renderSite = (content, buildTime) => {
       .map(({ label, href }) =>
         href
           ? `<a href="${escape(href)}"${linkAttributes(href)}>${escape(label)}${icons.arrow}</a>`
-          : `<span data-empty-link title="${escape(content.ui.replaceLink[defaultLanguage])}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
+          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
       )
       .join("");
   const authors = (items) =>
@@ -170,14 +143,13 @@ export const renderSite = (content, buildTime) => {
   const teaser = (item, label) =>
     `<div class="swap-media teaser-media" data-swap-media data-motion="true" role="button" tabindex="0" ${attribute(label, "aria-label")} aria-pressed="false"><img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>${motion(item)}</div>`;
   const date = (value) => {
+    if (value === "TBD") return '<span class="education-date">TBD</span>';
     const [year, month] = value.split("-");
     const real = /^\d{4}$/.test(year);
     const english = real
       ? new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${value}-01T00:00:00Z`))
       : `${new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`2000-${month}-01T00:00:00Z`))} ${year}`;
-    const chinese = `${year}年${Number(month)}月`;
-    const labels = { en: english, zh: chinese };
-    return `<time class="education-date" datetime="${value}" data-i="${index(labels)}">${labels[defaultLanguage]}</time>`;
+    return `<time class="education-date" datetime="${value}">${english}</time>`;
   };
   const sectionRenderers = {
     contact: (section) => `
@@ -185,7 +157,7 @@ export const renderSite = (content, buildTime) => {
         <div class="profile-email-row" role="group" ${attribute(content.ui.emails, "aria-label")}>${enabled(section.emails)
           .map((item) => {
             const label = content.ui[`${item.type}Email`];
-            return `<a class="profile-email-link" href="mailto:${escape(item.address)}" data-email-i="${index(label)}" data-email="${escape(item.address)}" title="${escape(label[defaultLanguage])}" aria-label="${escape(`${label[defaultLanguage]}: ${item.address}`)}">${contactIcon(item.icon)}<span>${escape(item.address)}</span></a>`;
+            return `<a class="profile-email-link" href="mailto:${escape(item.address)}" data-email="${escape(item.address)}" title="${escape(label)}" aria-label="${escape(`${label}: ${item.address}`)}">${contactIcon(item.icon)}<span>${escape(item.address)}</span></a>`;
           })
           .join("")}</div>
         <div class="profile-icon-row" role="group" ${attribute(content.ui.personalLinks, "aria-label")}>${enabled(section.academicLinks).map(externalIcon).join("")}${enabled(section.socialLinks).map(socialIcon).join("")}</div>
@@ -194,21 +166,21 @@ export const renderSite = (content, buildTime) => {
       const items = enabled(section.items);
       const cards = items.map((item) => {
         const descriptionId = `research-description-${item.id}`;
-        return `<article class="research-card" data-research-card="${item.id}" tabindex="0" aria-describedby="${descriptionId}"><div class="research-visual"><img src="./${asset(item.image.src)}" ${attribute(item.image.alt, "alt")} loading="lazy" decoding="async"/><p class="research-description" id="${descriptionId}" data-i="${index(item.description)}">${escape(item.description[defaultLanguage])}</p></div><div class="research-copy">${text(item.title, "h3")}<ul class="research-keywords" ${attribute(item.title, "aria-label")}>${item.keywords[defaultLanguage].map((word, wordIndex) => `<li data-i="${index(item.keywords[alternateLanguage][wordIndex])}">${escape(word)}</li>`).join("")}</ul></div></article>`;
+        return `<article class="research-card" data-research-card="${item.id}" tabindex="0" aria-describedby="${descriptionId}"><div class="research-visual"><img src="./${asset(item.image.src)}" ${attribute(item.image.alt, "alt")} loading="lazy" decoding="async"/><p class="research-description" id="${descriptionId}">${escape(item.description)}</p></div><div class="research-copy">${text(item.title, "h3")}<ul class="research-keywords" ${attribute(item.title, "aria-label")}>${item.keywords.map((word) => `<li>${escape(word)}</li>`).join("")}</ul></div></article>`;
       }).join("");
       return `<div class="research-grid">${cards}</div>`;
     },
     publications: (section) =>
       `<div class="publication-list">${enabled(section.items)
-        .map((item) => `<article class="publication-item">${teaser(item.teaser, content.ui.showMotion)}<div class="publication-copy"><p class="publication-meta">${escape(item.year)} · ${text(item.venue)}</p><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}"${linkAttributes(item.titleUrl)} data-i="${index(item.title)}">${escape(item.title[defaultLanguage])}</a>` : text(item.title)}</h3><p class="publication-authors">${authors(item.authors)}</p>${authorNote(item.authors)}<div class="publication-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
+        .map((item) => `<article class="publication-item">${teaser(item.teaser, content.ui.showMotion)}<div class="publication-copy"><p class="publication-meta">${publicationYear(item)} · ${text(item.venue)}</p><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}"${linkAttributes(item.titleUrl)}>${escape(item.title)}</a>` : text(item.title)}</h3><p class="publication-authors">${authors(item.authors)}</p>${authorNote(item.authors)}<div class="publication-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
         .join("")}</div>`,
     education: (section) =>
       `<div class="education-timeline">${enabled(section.items)
-        .map((item) => `<article class="education-item"><div class="education-dates">${date(item.startDate)}${date(item.endDate)}</div><div class="education-copy${item.highlights?.length ? "" : " education-copy--compact"}">${item.institutionUrl ? `<a class="education-logo" href="${escape(item.institutionUrl)}" target="_blank" rel="noreferrer"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></a>` : `<span class="education-logo"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></span>`}<div class="education-text">${text(item.institution, "h3")}${text(item.degree, "p")}${text(item.detail, "p", ' class="secondary"')}</div>${item.highlights?.length ? `<ul class="education-highlights">${item.highlights.map((highlight) => `<li>${highlight.href ? `<a href="${escape(highlight.href)}" target="_blank" rel="noreferrer" data-i="${index(highlight.text)}">${escape(highlight.text[defaultLanguage])}</a>` : text(highlight.text)}</li>`).join("")}</ul>` : ""}</div></article>`)
+        .map((item) => `<article class="education-item"><div class="education-dates">${date(item.endDate)}${date(item.startDate)}</div><div class="education-copy${item.highlights?.length ? "" : " education-copy--compact"}">${item.institutionUrl ? `<a class="education-logo" href="${escape(item.institutionUrl)}" target="_blank" rel="noreferrer"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></a>` : `<span class="education-logo"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></span>`}<div class="education-text">${text(item.institution, "h3")}${text(item.degree, "p")}${text(item.detail, "p", ' class="secondary"')}</div>${item.highlights?.length ? `<ul class="education-highlights">${item.highlights.map((highlight) => `<li>${highlight.href ? `<a href="${escape(highlight.href)}" target="_blank" rel="noreferrer">${escape(highlight.text)}</a>` : text(highlight.text)}</li>`).join("")}</ul>` : ""}</div></article>`)
         .join("")}</div>`,
     projects: (section) =>
       `<div class="project-list">${enabled(section.items)
-        .map((item) => `<article class="project-item">${teaser(item.teaser, content.ui.showProjectMotion)}<div class="project-copy"><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}" target="_blank" rel="noreferrer" data-i="${index(item.title)}">${escape(item.title[defaultLanguage])}</a>` : text(item.title)}</h3>${text(item.description, "p", ' class="project-description"')}<div class="project-links" ${attribute(content.ui.projectLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
+        .map((item) => `<article class="project-item">${teaser(item.teaser, content.ui.showProjectMotion)}<div class="project-copy"><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}" target="_blank" rel="noreferrer">${escape(item.title)}</a>` : text(item.title)}</h3>${text(item.description, "p", ' class="project-description"')}<div class="project-links" ${attribute(content.ui.projectLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
         .join("")}</div>`,
     resources: (section) =>
       `<div class="resource-grid" role="group" ${attribute(content.ui.resourceLinks, "aria-label")}>${enabled(section.items)
@@ -219,16 +191,13 @@ export const renderSite = (content, buildTime) => {
   const sections = enabled(content.sections)
     .map((section) => `<section class="content-section${section.id === "contact" ? " contact-section" : section.id === "research" ? " research-section" : section.id === "resources" ? " resources-section" : ""}" aria-labelledby="${section.id}-title"><h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>${sectionRenderers[section.id](section)}</section>`)
     .join("");
-  const alternateName = content.profile.name.zh === content.profile.name.en
-    ? ""
-    : `<span class="profile-name-alternate" data-name-alternate data-en-name="${escape(content.profile.name.en)}" data-zh-name="${escape(content.profile.name.zh)}" lang="${alternateLanguage === "zh" ? "zh-CN" : "en"}">${defaultLanguage === "zh" ? `（${escape(content.profile.name.en)}）` : `(${escape(content.profile.name.zh)})`}</span>`;
   const portraitSources = content.profile.portrait.sources.map(
     (source) => `./${source}`,
   );
   const main = `
       <header class="profile-header">
         <div class="swap-media portrait-media" data-portrait-carousel data-portrait-index="0" data-portrait-sources="${escape(JSON.stringify(portraitSources))}" role="button" tabindex="0" ${attribute(content.ui.cyclePortrait, "aria-label")}><img class="media-primary" data-portrait-image src="./${asset(content.profile.portrait.sources[0])}" ${attribute(content.profile.portrait.alt, "alt")} width="480" height="640" decoding="async" fetchpriority="high"/></div>
-        <div class="profile-copy"><h1>${text(content.profile.name)}${alternateName}</h1>${text(content.profile.role, "p", ' class="profile-role"')}${text(content.profile.introduction, "p", ' class="profile-introduction"')}</div>
+        <div class="profile-copy"><h1>${text(content.profile.name)}</h1>${text(content.profile.role, "p", ' class="profile-role"')}${text(content.profile.introduction, "p", ' class="profile-introduction"')}</div>
       </header>
       ${sections}`;
   return render(main);
@@ -243,16 +212,10 @@ export const renderPublicationPage = (content, buildTime, slug) => {
   if (!item) throw new Error(`Unknown publication project page: ${slug}`);
 
   const metadata = {
-    title: {
-      en: `${item.title.en} — ${content.profile.name.en}`,
-      zh: `${item.title.zh} — ${content.profile.name.zh}`,
-    },
-    description: {
-      en: `${item.year} ${item.venue.en} publication by ${content.profile.name.en}.`,
-      zh: `${content.profile.name.zh}发表于 ${item.year} 年 ${item.venue.zh} 的论文。`,
-    },
+    title: `${item.title} — ${content.profile.name}`,
+    description: `${item.year} ${item.venue} publication by ${content.profile.name}.`,
   };
-  const { attribute, defaultLanguage, render, text } = createPage(
+  const { attribute, render, text } = createPage(
     content,
     buildTime,
     metadata,
@@ -277,14 +240,14 @@ export const renderPublicationPage = (content, buildTime, slug) => {
     .map(({ label, href }) =>
       href
         ? `<a href="${escape(href)}"${linkAttributes(href)}>${escape(label)}${icons.arrow}</a>`
-        : `<span data-empty-link title="${escape(content.ui.replaceLink[defaultLanguage])}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
+        : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
     )
     .join("");
   const main = `
     <header class="paper-page-header">
       <a class="paper-page-back" href="../../">${icons.back}${text(content.ui.home)}</a>
       <div class="paper-page-heading">
-        <p class="paper-page-meta">${escape(item.year)} · ${text(item.venue)}</p>
+        <p class="paper-page-meta">${publicationYear(item)} · ${text(item.venue)}</p>
         ${text(item.title, "h1", ' id="paper-title"')}
         <p class="paper-page-authors">${authors}</p>
         ${authorNote}
@@ -302,7 +265,7 @@ export const renderResourcesPage = (content, buildTime) => {
     title: content.resourcePage.metaTitle,
     description: content.resourcePage.description,
   };
-  const { attribute, defaultLanguage, enabled, render, text } = createPage(
+  const { attribute, enabled, render, text } = createPage(
     content,
     buildTime,
     metadata,
@@ -312,7 +275,7 @@ export const renderResourcesPage = (content, buildTime) => {
   const entry = (item) => {
     const link = item.href
       ? `<a class="resource-entry-link" href="${escape(item.href)}" target="_blank" rel="noreferrer">${text(content.ui.openResource)}${icons.arrow}</a>`
-      : `<span class="resource-entry-link resource-entry-link--empty" data-empty-link title="${escape(content.ui.replaceLink[defaultLanguage])}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
+      : `<span class="resource-entry-link resource-entry-link--empty" data-empty-link title="${escape(content.ui.replaceLink)}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
     return `<article class="resource-entry${item.href ? "" : " resource-entry--placeholder"}">${text(item.title, "h3")}${text(item.description, "p")}${link}</article>`;
   };
   const navigation = `

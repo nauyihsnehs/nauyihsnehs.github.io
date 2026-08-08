@@ -3,8 +3,6 @@ const app = document.querySelector("#app");
 const systemMode = matchMedia("(prefers-color-scheme: dark)");
 const hoverPointer = matchMedia("(hover: hover) and (pointer: fine)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const i18n = JSON.parse(document.querySelector("#i18n").textContent);
-const defaults = new WeakMap();
 const timers = new WeakMap();
 const selectableCard =
   ".publication-item, .education-item, .project-item";
@@ -25,16 +23,12 @@ const storage = {
   },
 };
 
-const languageIds = i18n.languages.map(({ id }) => id);
 const themes = [...app.querySelectorAll("[data-theme]")].map(
   ({ dataset }) => dataset.theme,
 );
 const modes = [...app.querySelectorAll("[data-mode]")].map(
   ({ dataset }) => dataset.mode,
 );
-let language = languageIds.includes(storage.get("academic-language"))
-  ? storage.get("academic-language")
-  : i18n.defaultLanguage;
 let theme = themes.includes(storage.get("academic-theme"))
   ? storage.get("academic-theme")
   : root.dataset.theme;
@@ -45,93 +39,6 @@ let settingsOpen = false;
 let settingsPinned = false;
 let contactTrigger;
 let backToTopVisible = false;
-
-const localize = (scope = document) => {
-  const nodes = [
-    ...(scope.matches?.("[data-i]") ? [scope] : []),
-    ...scope.querySelectorAll("[data-i]"),
-  ];
-  for (const node of nodes) {
-    const attribute = node.dataset.ia;
-    if (!defaults.has(node)) {
-      defaults.set(
-        node,
-        attribute ? node.getAttribute(attribute) : node.textContent,
-      );
-    }
-    const value =
-      language === i18n.alternateLanguage
-        ? i18n.translations[node.dataset.i]
-        : defaults.get(node);
-    attribute ? node.setAttribute(attribute, value) : (node.textContent = value);
-    if (attribute === "aria-label" && node.hasAttribute("title")) {
-      node.title = value;
-    }
-  }
-  for (const link of scope.querySelectorAll("[data-email-i]")) {
-    defaults.has(link) || defaults.set(link, link.title);
-    const label =
-      language === i18n.alternateLanguage
-        ? i18n.translations[link.dataset.emailI]
-        : defaults.get(link);
-    link.title = label;
-    link.setAttribute("aria-label", `${label}: ${link.dataset.email}`);
-  }
-  const replacement = i18n.labels.replaceLink[language];
-  scope
-    .querySelectorAll("[data-empty-link]")
-    .forEach((node) => (node.title = replacement));
-  scope.querySelectorAll("[data-empty-label]").forEach((node) => {
-    node.title = `${node.dataset.emptyLabel}: ${replacement}`;
-  });
-};
-
-const locale = () =>
-  i18n.languages.find(({ id }) => id === language).locale;
-
-const updateBuildTime = () => {
-  const time = app.querySelector("[data-build-time]");
-  time.textContent = new Intl.DateTimeFormat(locale(), {
-    year: "numeric",
-    month: "short",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short",
-  }).format(new Date(time.dateTime));
-};
-
-const updateMetadata = () => {
-  const title = i18n.labels.title[language];
-  const description = i18n.labels.description[language];
-  document.title = title;
-  document.querySelector('meta[name="description"]').content = description;
-  document.querySelector('meta[property="og:title"]').content = title;
-  document.querySelector('meta[property="og:description"]').content = description;
-};
-
-const updateLanguage = (next) => {
-  language = next;
-  root.lang = i18n.languages.find(({ id }) => id === language).htmlLang;
-  localize();
-  app
-    .querySelectorAll("[data-language]")
-    .forEach((button) =>
-      button.setAttribute("aria-pressed", String(button.dataset.language === language)),
-    );
-  const alternate = app.querySelector("[data-name-alternate]");
-  if (alternate) {
-    const alternateLanguage = language === "zh" ? "en" : "zh";
-    alternate.lang = alternateLanguage === "zh" ? "zh-CN" : "en";
-    alternate.textContent =
-      language === "zh"
-        ? `（${alternate.dataset.enName}）`
-        : `(${alternate.dataset.zhName})`;
-  }
-  updateBuildTime();
-  updateMetadata();
-  updateSettingsLabel();
-};
 
 const resolvedMode = () =>
   mode === "auto" ? (systemMode.matches ? "dark" : "light") : mode;
@@ -157,15 +64,11 @@ const applyAppearance = () => {
     .trim();
 };
 
-const label = (name) => {
-  return i18n.labels[name][language];
-};
-
 const updateSettingsLabel = () => {
   const toggle = app.querySelector("[data-settings-toggle]");
   toggle.setAttribute(
     "aria-label",
-    label(settingsOpen ? "closeSettings" : "settings"),
+    settingsOpen ? toggle.dataset.closeLabel : toggle.dataset.openLabel,
   );
 };
 
@@ -205,7 +108,6 @@ const toggleContact = (button) => {
   const popover = template.content.firstElementChild.cloneNode(true);
   button.closest("[data-contact-anchor]").append(popover);
   button.setAttribute("aria-expanded", "true");
-  localize(popover);
 };
 
 const updateBackToTop = () => {
@@ -372,7 +274,6 @@ app.addEventListener("click", (event) => {
   const target = event.target;
   const settingsToggle = target.closest("[data-settings-toggle]");
   const contactButton = target.closest("[data-qr-contact]");
-  const languageButton = target.closest("[data-language]");
   const themeButton = target.closest(".theme-option");
   const modeButton = target.closest(".mode-option");
   const portrait = target.closest("[data-portrait-carousel]");
@@ -389,10 +290,6 @@ app.addEventListener("click", (event) => {
     cyclePortrait(portrait);
   } else if (media) {
     activateMedia(media);
-  } else if (languageButton) {
-    closeContact();
-    storage.set("academic-language", languageButton.dataset.language);
-    updateLanguage(languageButton.dataset.language);
   } else if (themeButton) {
     theme = themeButton.dataset.theme;
     storage.set("academic-theme", theme);
@@ -484,10 +381,7 @@ systemMode.addEventListener("change", () => mode === "auto" && applyAppearance()
 addEventListener("scroll", updateBackToTop, { passive: true });
 addEventListener("hashchange", updateResourceView);
 
-localize();
 applyAppearance();
-updateLanguage(language);
-root.style.visibility = "";
 updateResourceView();
 updateBackToTop();
 preloadPortraits();

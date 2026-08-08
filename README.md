@@ -1,6 +1,6 @@
 # Academic homepage
 
-A bilingual academic homepage built with Vite and plain HTML, CSS, and JavaScript. Pages are pre-rendered at build time; client JavaScript handles language, appearance, and interaction.
+An English-only academic homepage built with Vite and plain HTML, CSS, and JavaScript. Pages are pre-rendered at build time; client JavaScript handles appearance and interaction. The development-only content editor at `/admin/` has an independent English/Chinese interface.
 
 ## Local use
 
@@ -20,7 +20,8 @@ npm run dev -- --port 4173 --strictPort
 ## Content
 
 - Edit `src/content.json` or use `/admin/`.
-- Manage reusable author profiles in `/admin/` → “合作作者库”; publications reference them by `authorId`.
+- Public content is English-only scalar or list data. The `/admin/` interface switches between English and Chinese, remembers the selection, and follows the browser language on first use.
+- Manage reusable author profiles in `/admin/` → “Author Directory”; publications reference them by `authorId`.
 - Store custom media under `public/content/` and reference paths relative to `public/`.
 - The site routes are `/`, `/resources/`, and the publication project pages under `/papars/*`; resource categories use URL hashes.
 

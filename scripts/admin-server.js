@@ -82,18 +82,18 @@ const handleContent = async (request, response) => {
     return;
   }
   if (request.method !== "PUT") {
-    send(response, 405, { error: "Method not allowed" });
+    send(response, 405, { error: "methodNotAllowed" });
     return;
   }
   if (!sameOrigin(request)) {
-    send(response, 403, { error: "Local same-origin requests only" });
+    send(response, 403, { error: "sameOriginOnly" });
     return;
   }
   const body = await readBody(request, contentLimit);
   const payload = JSON.parse(body.toString("utf8"));
   const errors = validateContent(payload?.content, publicRoot);
   if (errors.length) {
-    send(response, 422, { error: "Content validation failed", errors });
+    send(response, 422, { error: "contentValidationFailed", errors });
     return;
   }
   await saveContent(payload.content);
@@ -102,26 +102,26 @@ const handleContent = async (request, response) => {
 
 const handleAsset = async (request, response, url) => {
   if (request.method !== "POST") {
-    send(response, 405, { error: "Method not allowed" });
+    send(response, 405, { error: "methodNotAllowed" });
     return;
   }
   if (!sameOrigin(request)) {
-    send(response, 403, { error: "Local same-origin requests only" });
+    send(response, 403, { error: "sameOriginOnly" });
     return;
   }
   if (request.headers["content-type"] !== "image/webp") {
-    send(response, 415, { error: "Only image/webp uploads are accepted" });
+    send(response, 415, { error: "webpOnly" });
     return;
   }
   const image = await readBody(request, imageLimit);
   if (!isWebp(image)) {
-    send(response, 415, { error: "Invalid WebP image" });
+    send(response, 415, { error: "invalidWebp" });
     return;
   }
   const name = `${safeBaseName(url.searchParams.get("name"))}-${randomBytes(4).toString("hex")}.webp`;
   const destination = path.resolve(uploadsRoot, name);
   if (!destination.startsWith(`${path.resolve(uploadsRoot)}${path.sep}`)) {
-    send(response, 400, { error: "Invalid upload path" });
+    send(response, 400, { error: "invalidUploadPath" });
     return;
   }
   await mkdir(uploadsRoot, { recursive: true });
@@ -148,7 +148,7 @@ export const adminServerPlugin = () => ({
       } catch (error) {
         const tooLarge = error.message === "REQUEST_TOO_LARGE";
         send(response, tooLarge ? 413 : 500, {
-          error: tooLarge ? "Request is too large" : "Local admin request failed",
+          error: tooLarge ? "requestTooLarge" : "localAdminRequestFailed",
         });
       }
     });

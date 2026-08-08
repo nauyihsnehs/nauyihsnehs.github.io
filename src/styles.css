@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: "Libertinus Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: "Libertinus Sans", sans-serif;
   font-synthesis: none;
   --canvas: #ffffff;
   --surface: #f5f5f2;
@@ -894,7 +894,7 @@ a:focus-visible,
 h1,
 h2,
 h3 {
-  font-family: "Libertinus Serif", "Songti SC", "STSong", serif;
+  font-family: "Libertinus Serif", serif;
 }
 
 h1,
@@ -916,18 +916,10 @@ h1 {
   letter-spacing: -0.015em;
 }
 
-.profile-name-alternate {
-  color: var(--secondary);
-  font-size: 0.52em;
-  font-weight: 400;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-
 .profile-role {
   margin: 0 0 0.75rem;
   color: var(--accent-heading);
-  font-family: "Libertinus Serif", "Songti SC", "STSong", serif;
+  font-family: "Libertinus Serif", serif;
   font-size: 19px;
   font-style: italic;
 }
@@ -974,9 +966,11 @@ h1 {
 
 .profile-email-link,
 .publication-links a,
-.publication-links > span,
 .project-links a,
-.project-links > span {
+.paper-page-links a,
+.publication-links > span,
+.project-links > span,
+.paper-page-links > span {
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
@@ -993,8 +987,25 @@ h1 {
     color var(--motion-fast) var(--motion-ease);
 }
 
+.publication-links a,
+.project-links a,
+.paper-page-links a {
+  background: linear-gradient(currentColor 0 0) left bottom / 0 1px no-repeat;
+  color: var(--link);
+  text-decoration-color: transparent;
+  transition:
+    background-size var(--motion-base) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease);
+}
+
 .profile-email-link:hover,
-.profile-email-link:focus-visible {
+.profile-email-link:focus-visible,
+.publication-links a:hover,
+.publication-links a:focus-visible,
+.project-links a:hover,
+.project-links a:focus-visible,
+.paper-page-links a:hover,
+.paper-page-links a:focus-visible {
   background-size: 100% 1px;
   color: var(--accent-heading);
   text-decoration-color: transparent;
@@ -1129,7 +1140,7 @@ h1 {
 .profile-contact-popover strong {
   padding-right: 1.4rem;
   color: var(--accent-heading);
-  font-family: "Libertinus Serif", "Songti SC", "STSong", serif;
+  font-family: "Libertinus Serif", serif;
   font-size: 17px;
 }
 
@@ -1190,10 +1201,10 @@ h1 {
 }
 
 .publication-links > span,
-.project-links > span {
+.project-links > span,
+.paper-page-links > span {
   color: var(--faint);
-  text-decoration: underline dashed;
-  text-underline-offset: 0.2em;
+  text-decoration: none;
   cursor: help;
 }
 
@@ -1827,27 +1838,38 @@ h1 {
 }
 
 .publication-item h3 a,
-.project-item h3 a {
-  color: inherit;
-  text-decoration-color: color-mix(in srgb, var(--accent) 58%, var(--line));
+.project-item h3 a,
+.publication-authors a,
+.paper-page-authors a {
+  background: linear-gradient(currentColor 0 0) left bottom / 0 1px no-repeat;
+  text-decoration-color: transparent;
+  transition:
+    background-size var(--motion-base) var(--motion-ease-out),
+    color var(--motion-fast) var(--motion-ease);
 }
 
-.publication-item h3 a:hover,
-.project-item h3 a:hover {
+.publication-item h3 a,
+.project-item h3 a {
+  color: inherit;
+}
+
+.publication-authors a,
+.paper-page-authors a {
   color: var(--accent-heading);
-  text-decoration-color: var(--accent);
+}
+
+.publication-item h3 a:is(:hover, :focus-visible),
+.project-item h3 a:is(:hover, :focus-visible),
+.publication-authors a:is(:hover, :focus-visible),
+.paper-page-authors a:is(:hover, :focus-visible) {
+  background-size: 100% 1px;
+  color: var(--accent-heading);
+  text-decoration-color: transparent;
 }
 
 .publication-authors {
+  color: var(--secondary);
   font-size: 15.5px;
-}
-
-.publication-authors a {
-  color: var(--link);
-}
-
-.publication-authors a:hover {
-  color: var(--accent-heading);
 }
 
 .author-marker {
@@ -1912,16 +1934,9 @@ h1 {
 
 .paper-page-authors {
   margin: 0;
+  color: var(--secondary);
   font-size: 16px;
   line-height: 1.55;
-}
-
-.paper-page-authors a {
-  color: var(--link);
-}
-
-.paper-page-authors a:hover {
-  color: var(--accent-heading);
 }
 
 .paper-page-body {

@@ -113,6 +113,38 @@ select:focus-visible,
   backdrop-filter: blur(14px);
 }
 
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+
+.language-label {
+  padding: 0 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.language-button {
+  min-height: 28px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.language-button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--soft);
+}
+
 .save-state {
   margin-right: auto;
   color: var(--muted);
