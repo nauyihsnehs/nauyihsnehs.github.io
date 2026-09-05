@@ -9,6 +9,17 @@ const escape = (value) =>
 const publicationYear = (item) =>
   `${escape(item.venueShort)} ${escape(item.year)}`;
 
+const formatBuildTime = (value) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
+  }).format(new Date(value));
+
 const icons = {
   arrow: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M6 3h7v7"/></svg>',
   forward: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></svg>',
@@ -22,6 +33,33 @@ const icons = {
   projects: '<svg class="section-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 12h4c3 0 3-6 6-6M11 12c3 0 3 6 6 6"/></svg>',
   resources: '<svg class="section-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.5 15.5 6 18a3.5 3.5 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0" transform="translate(3 -2)"/><path d="m15.5 8.5 2.5-2.5a3.5 3.5 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0" transform="translate(-3 2)"/><path d="m8.5 15.5 7-7"/></svg>',
 };
+
+const linkIconPaths = {
+  project: "icons/homepage.svg",
+  homepage: "icons/homepage.svg",
+  code: "icons/github.svg",
+  demo: "icons/huggingface.svg",
+};
+
+const linkIconPath = (id, venue = "") => {
+  if (id !== "paper") return linkIconPaths[id] || "";
+  const publisher = String(venue).toLowerCase();
+  return publisher.includes("acm")
+    ? "icons/acm.svg"
+    : publisher.includes("ieee")
+      ? "icons/ieee.svg"
+      : "";
+};
+
+const linkIcon = (id, venue = "") => {
+  const path = linkIconPath(id, venue);
+  return path
+    ? `<span class="link-icon" aria-hidden="true" style="--link-icon:url('/${escape(path)}')"></span>`
+    : "";
+};
+
+const linkLabel = (item, venue = "") =>
+  `${linkIcon(item.id, venue)}${escape(item.label)}`;
 
 const themeIcons = {
   white: '<svg class="theme-logo theme-logo--openai" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M4.2 7.5l5.2 3M14.6 13.5l5.2 3M4.2 16.5l5.2-3M14.6 10.5l5.2-3"/><circle cx="12" cy="3" r="1.2"/><circle cx="12" cy="21" r="1.2"/><circle cx="4.2" cy="7.5" r="1.2"/><circle cx="19.8" cy="16.5" r="1.2"/><circle cx="4.2" cy="16.5" r="1.2"/><circle cx="19.8" cy="7.5" r="1.2"/></svg>',
@@ -69,7 +107,7 @@ const createPage = (content, buildTime, metadata) => {
       <div class="floating-tools">${settings}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a></div>
       <main id="main" class="page-shell${className ? ` ${className}` : ""}">
         ${main}
-        <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${buildTime}"></time></span></footer>
+        <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${escape(buildTime)}">${escape(formatBuildTime(buildTime))}</time></span></footer>
       </main>
       `;
     return {
@@ -114,12 +152,12 @@ export const renderSite = (content, buildTime) => {
     /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
       ? ' target="_blank" rel="noreferrer"'
       : "";
-  const links = (items) =>
+  const links = (items, venue = "") =>
     items
-      .map(({ label, href }) =>
-        href
-          ? `<a href="${escape(href)}"${linkAttributes(href)}>${escape(label)}${icons.arrow}</a>`
-          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
+      .map((item) =>
+        item.href
+          ? `<a href="${escape(item.href)}"${linkAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
+          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
       )
       .join("");
   const authors = (items) =>
@@ -172,7 +210,7 @@ export const renderSite = (content, buildTime) => {
     },
     publications: (section) =>
       `<div class="publication-list">${enabled(section.items)
-        .map((item) => `<article class="publication-item">${teaser(item.teaser, content.ui.showMotion)}<div class="publication-copy"><p class="publication-meta">${publicationYear(item)} · ${text(item.venue)}</p><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}"${linkAttributes(item.titleUrl)}>${escape(item.title)}</a>` : text(item.title)}</h3><p class="publication-authors">${authors(item.authors)}</p>${authorNote(item.authors)}<div class="publication-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
+        .map((item) => `<article class="publication-item">${teaser(item.teaser, content.ui.showMotion)}<div class="publication-copy"><p class="publication-meta">${publicationYear(item)} · ${text(item.venue)}</p><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}"${linkAttributes(item.titleUrl)}>${escape(item.title)}</a>` : text(item.title)}</h3><p class="publication-authors">${authors(item.authors)}</p>${authorNote(item.authors)}<div class="publication-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(item.links, item.venue)}</div></div></article>`)
         .join("")}</div>`,
     education: (section) =>
       `<div class="education-timeline">${enabled(section.items)
@@ -237,10 +275,10 @@ export const renderPublicationPage = (content, buildTime, slug) => {
     : "";
   const links = item.links
     .filter(({ href }) => href !== item.titleUrl)
-    .map(({ label, href }) =>
-      href
-        ? `<a href="${escape(href)}"${linkAttributes(href)}>${escape(label)}${icons.arrow}</a>`
-        : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${escape(label)}<span aria-hidden="true">＋</span></span>`,
+    .map((link) =>
+      link.href
+        ? `<a href="${escape(link.href)}"${linkAttributes(link.href)}>${linkLabel(link, item.venue)}${icons.arrow}</a>`
+        : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(link, item.venue)}<span aria-hidden="true">＋</span></span>`,
     )
     .join("");
   const main = `

@@ -29,7 +29,6 @@
     "portrait": {
       "sources": [
         "content/profile/avatar-pixel.webp",
-        "content/profile/avatar-cubism.webp",
         "content/profile/avatar-Mondrian.webp"
       ],
       "alt": "-"
@@ -186,7 +185,7 @@
         {
           "id": "multimodal-interaction",
           "enabled": true,
-          "title": "Multimodal Interaction",
+          "title": "Inverse rendering",
           "keywords": [
             "Vision",
             "Language",
@@ -201,7 +200,7 @@
         {
           "id": "reliable-ai",
           "enabled": true,
-          "title": "Reliable AI Systems",
+          "title": "HDR imaging",
           "keywords": [
             "Robustness",
             "Uncertainty",
@@ -216,7 +215,7 @@
         {
           "id": "data-centric-ai",
           "enabled": true,
-          "title": "Data-Centric AI",
+          "title": "Panoramic vision",
           "keywords": [
             "Data Quality",
             "Curation",
@@ -376,12 +375,12 @@
             {
               "id": "illumidiff-shiyuan-shen",
               "authorId": "your-name",
-              "coFirst": true
+              "coFirst": false
             },
             {
               "id": "illumidiff-zhongyun-bao",
               "authorId": "zhongyun-bao",
-              "coFirst": true
+              "coFirst": false
             },
             {
               "id": "illumidiff-wenju-xu",
@@ -413,7 +412,7 @@
             {
               "id": "demo",
               "label": "Demo",
-              "href": ""
+              "href": "https://huggingface.co/spaces/shenshiyuan/IllumiDiff"
             }
           ],
           "teaser": {
@@ -503,7 +502,7 @@
         {
           "id": "recurring-task-tool",
           "enabled": true,
-          "title": "A self-directed tool for a recurring task",
+          "title": "OpenEXR viewer",
           "titleUrl": "",
           "description": "Replace this placeholder with a concise explanation of a personal tool you designed, the problem it addresses, and the people who may find it useful.",
           "links": [
@@ -530,7 +529,7 @@
         {
           "id": "independent-experiment",
           "enabled": true,
-          "title": "An experiment in a subject worth exploring",
+          "title": "py-healpix-CUDA",
           "titleUrl": "",
           "description": "Use this entry for a self-initiated experiment or small system developed outside formal employment, described by its purpose rather than a list of technologies.",
           "links": [
@@ -547,6 +546,18 @@
               "type": "image",
               "src": "content/shared/teaser-motion.svg"
             }
+          }
+        },
+        {
+          "id": "project-mt1y3h05-fc8u",
+          "enabled": true,
+          "title": "AR-object-insertion",
+          "titleUrl": "",
+          "description": "Project description",
+          "links": [],
+          "teaser": {
+            "poster": "content/shared/teaser-placeholder.svg",
+            "alt": "Project preview"
           }
         }
       ]
