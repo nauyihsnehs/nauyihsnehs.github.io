@@ -5,7 +5,7 @@
 - Vite project using plain HTML, CSS, and JavaScript; avoid adding a framework without a concrete need.
 - `src/content.json` is the canonical source for English-only content, SEO, display defaults, section order, resource views, and media references. The development-only admin interface has its own bilingual UI.
 - `src/render.js` pre-renders English HTML at build time. `src/app.js` only handles appearance and interaction, so the built page must remain readable without JavaScript.
-- Production has two HTML entries: `/` and `/resources/`. Resource categories are hash views on the latter.
+- Production entries are `/`, `/resources/`, and three publication project pages under `/papars/*`. Resource categories are hash views when JavaScript is available; otherwise all enabled categories remain readable.
 - `/admin/` and `/__admin/*` exist only in Vite development through `scripts/admin-server.js`; they must never become production inputs.
 - Custom media belongs under `public/content/`. Content paths are relative to `public/`, for example `content/profile/photo.webp`.
 
@@ -35,8 +35,9 @@ npm run build
 
 - Keep the established minimal visual language: full-bleed content images, few neutral 1px separators, no decorative left highlight bars, and visible keyboard focus.
 - Preserve the English-only public site, theme, light/dark, responsive, reduced-motion, keyboard, and ARIA behavior. The admin UI remains bilingual.
-- Research Areas currently uses a three-card carousel with layered View Transitions (`shell`, `media`, `title`, `details`) and a non-View-Transition fallback. Transition names must remain unique among visible nodes; loop clones stay inert and hidden from accessibility APIs.
-- Do not regress to the older scroll-snap implementation or whole-card cross-fade; those caused unstable dots, clone flashes, afterimages, and a visible blank interval.
+- Research Areas uses a three-column static grid with image/description reveals on hover or focus. At widths up to 720px it becomes a single column with visible descriptions and hidden images. There is no carousel or View Transition implementation.
+- Keep motion restrained to short color and opacity transitions. Preserve posters until alternate media is ready, cancel dismissed media activations, and stop playback when the page is hidden.
+- `src/appearance.js` supplies shared appearance logic for the generated early script and client controls; configured choices and defaults come from `src/content.json`.
 - Contact icons referenced by CSS masks resolve from `/icons/...`; `/assets/icons/...` is wrong in the deployed site.
 
 ## Deployment
@@ -50,7 +51,7 @@ npm run build
 
 ## Known environment issue and remaining content
 
-- The current dev script binds `127.0.0.1` and normally uses port `5173`. On Windows, Hyper-V/WSL may reserve `5141-5240`, causing `EACCES`. Use `npm run dev -- --port 4173 --strictPort`; do not delete system-reserved port ranges.
+- The dev script binds `127.0.0.1:5173` with `--strictPort`. Windows TCP exclusions can change: on 2026-09-05, `4173` was excluded by `4101-4200`, while `5173` was neither excluded nor in use. For `EACCES`, inspect `netsh interface ipv4 show excludedportrange protocol=tcp` and choose an unused, non-excluded port using `npm run dev -- --port <port>`; do not delete system-reserved port ranges.
 - WSL virtual-disk compaction was not the cause of that port failure.
 - Much of the profile, publications, projects, QR media, and `/resources/` entries remains deliberate placeholder content. Replace it through the local admin or `src/content.json` without presenting drafts as real data.
-- The final layered Research animation passed static/build checks, but its last visual iteration still benefits from manual browser review when animation work resumes.
+- The editorial refinement and interaction cleanup are verified by static checks only. Browser behavior, visual fidelity, and production build output still need review when runtime verification is authorized.

@@ -8,40 +8,9 @@
     <meta property="og:type" content="website" />
     <meta property="og:title" content="__TITLE__" />
     <meta property="og:description" content="__DESCRIPTION__" />
-    <link
-      rel="preload"
-      href="./content/profile/avatar-pixel.webp"
-      as="image"
-      type="image/webp"
-      fetchpriority="high"
-    />
-    <link
-      rel="preload"
-      href="./content/shared/teaser-placeholder.svg"
-      as="image"
-      type="image/svg+xml"
-    />
-    <link
-      rel="prefetch"
-      href="./content/shared/teaser-motion.svg"
-      as="image"
-      type="image/svg+xml"
-    />
+    <!-- portrait-preload -->
     <title>__TITLE__</title>
-    <script>
-      try {
-        const r = document.documentElement;
-        const t = localStorage.getItem("academic-theme");
-        const m = localStorage.getItem("academic-color-mode");
-        if (t) r.dataset.theme = t;
-        if (m) r.dataset.mode = m;
-        r.dataset.resolvedMode =
-          m === "dark" ||
-          (m !== "light" && matchMedia("(prefers-color-scheme:dark)").matches)
-            ? "dark"
-            : "light";
-      } catch {}
-    </script>
+    <!-- appearance -->
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>

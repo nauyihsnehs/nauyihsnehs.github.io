@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
 import {
+  renderAppearance,
   renderMaintenancePage,
   renderPublicationPage,
   renderResourcesPage,
@@ -66,9 +67,13 @@ export default defineConfig({
             /<html[^>]*>/,
             `<html lang="${site.htmlLang}" data-theme="${site.theme}" data-mode="${site.mode}" data-resolved-mode="${site.mode === "dark" ? "dark" : "light"}">`,
           )
-          .replaceAll("__TITLE__", escape(site.title))
-          .replaceAll("__DESCRIPTION__", escape(site.description))
-          .replace(marker, site.body);
+          .replaceAll("__TITLE__", () => escape(site.title))
+          .replaceAll("__DESCRIPTION__", () => escape(site.description))
+          .replace("<!-- appearance -->", () => renderAppearance(content.display))
+          .replace("<!-- portrait-preload -->", () =>
+            `<link rel="preload" href="./${escape(content.profile.portrait.sources[0])}" as="image" fetchpriority="high" />`,
+          )
+          .replace(marker, () => site.body);
       },
     },
     adminServerPlugin(),

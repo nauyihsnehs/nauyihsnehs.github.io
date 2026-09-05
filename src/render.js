@@ -1,3 +1,5 @@
+import { applyAppearance } from "./appearance.js";
+
 const escape = (value) =>
   String(value)
     .replaceAll("&", "&amp;")
@@ -77,15 +79,14 @@ const modeIcons = {
   dark: '<svg class="mode-logo" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 15.3A8 8 0 0 1 8.7 4.5a8 8 0 1 0 10.8 10.8Z"/></svg>',
 };
 
-const resolveAuthors = (content, items) => {
-  const directory = new Map(
-    (content.authors || []).map((author) => [author.id, author]),
-  );
-  return items.map(({ authorId, coFirst }) => ({
-    ...directory.get(authorId),
-    coFirst,
-  }));
-};
+const publicHref = (href) => /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)
+  ? href
+  : `/${href.replace(/^\.\//, "")}`;
+
+const linkAttributes = (href) =>
+  /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
+    ? ' target="_blank" rel="noreferrer"'
+    : "";
 
 const createPage = (content, buildTime, metadata) => {
   const text = (value, tag = "span", attributes = "") =>
@@ -93,10 +94,30 @@ const createPage = (content, buildTime, metadata) => {
   const attribute = (value, name) =>
     `${name}="${escape(value)}"`;
   const enabled = (items) => items.filter((item) => item.enabled);
+  const directory = new Map((content.authors || []).map((author) => [author.id, author]));
+  const links = (items, venue = "") =>
+    items
+      .map((item) =>
+        item.href
+          ? `<a href="${escape(publicHref(item.href))}"${linkAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
+          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
+      )
+      .join("");
+  const authors = (items) => items.map(({ authorId, coFirst }) => {
+    const { name, href } = directory.get(authorId);
+    const author = href
+      ? `<a href="${escape(publicHref(href))}"${linkAttributes(href)}>${escape(name)}</a>`
+      : text(name);
+    return author + (coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : "");
+  }).join(", ");
+  const authorNote = (items) =>
+    items.some(({ coFirst }) => coFirst)
+      ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(content.ui.coFirst)}</p>`
+      : "";
   const settings = `
     <aside class="settings" data-settings data-open="false" data-pinned="false">
       <button class="settings-toggle" type="button" data-settings-toggle data-open-label="${escape(content.ui.settings)}" data-close-label="${escape(content.ui.closeSettings)}" aria-label="${escape(content.ui.settings)}" aria-expanded="false" aria-controls="settings-panel">${icons.gear}</button>
-      <div class="settings-panel" id="settings-panel" role="group" ${attribute(content.ui.settings, "aria-label")}>
+      <div class="settings-panel" id="settings-panel" inert role="group" ${attribute(content.ui.settings, "aria-label")}>
         <div class="settings-row">${text(content.ui.theme)}<div class="control-group theme-group">${content.display.themes.map((value) => `<button class="theme-option" type="button" data-theme="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultTheme}">${themeIcons[value]}</button>`).join("")}</div></div>
         <div class="settings-row">${text(content.ui.mode)}<div class="control-group mode-group">${content.display.modes.map((value) => `<button class="mode-option" type="button" data-mode="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultMode}">${modeIcons[value]}</button>`).join("")}</div></div>
       </div>
@@ -119,11 +140,29 @@ const createPage = (content, buildTime, metadata) => {
       mode: content.display.defaultMode,
     };
   };
-  return { attribute, enabled, render, text };
+  return { attribute, authors, authorNote, enabled, links, render, text };
+};
+
+export const renderAppearance = (display) => {
+  const choices = JSON.stringify(display).replaceAll("<", "\\u003c");
+  return `<script>
+    (() => {
+      const display = ${choices};
+      let theme = display.defaultTheme;
+      let mode = display.defaultMode;
+      try {
+        const storedTheme = localStorage.getItem("academic-theme");
+        const storedMode = localStorage.getItem("academic-color-mode");
+        if (display.themes.includes(storedTheme)) theme = storedTheme;
+        if (display.modes.includes(storedMode)) mode = storedMode;
+      } catch {}
+      (${applyAppearance.toString()})(theme, mode);
+    })();
+  </script>`;
 };
 
 export const renderSite = (content, buildTime) => {
-  const { attribute, enabled, render, text } = createPage(
+  const { attribute, authors, authorNote, enabled, links, render, text } = createPage(
     content,
     buildTime,
     content.site,
@@ -148,38 +187,18 @@ export const renderSite = (content, buildTime) => {
     item.qr
       ? `<span class="contact-icon-anchor" data-contact-anchor="${item.platform}"><button class="profile-icon-link" type="button" data-platform="${item.platform}" data-qr-contact="${item.platform}" aria-label="${escape(item.label)}" title="${escape(item.label)}" aria-haspopup="dialog" aria-controls="contact-popover-${item.platform}" aria-expanded="false">${contactIcon(item.icon)}</button>${popover(item)}</span>`
       : externalIcon(item);
-  const linkAttributes = (href) =>
-    /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
-      ? ' target="_blank" rel="noreferrer"'
-      : "";
-  const links = (items, venue = "") =>
-    items
-      .map((item) =>
-        item.href
-          ? `<a href="${escape(item.href)}"${linkAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
-          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
-      )
-      .join("");
-  const authors = (items) =>
-    resolveAuthors(content, items)
-      .map(({ name, href, coFirst }) =>
-        href
-          ? `<a href="${escape(href)}" target="_blank" rel="noreferrer">${escape(name)}</a>${coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : ""}`
-          : `<span>${escape(name)}</span>${coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : ""}`,
-      )
-      .join(", ");
-  const authorNote = (items) =>
-    items.some(({ coFirst }) => coFirst)
-      ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(content.ui.coFirst)}</p>`
-      : "";
   const motion = (teaser) => {
     if (!teaser.motion?.src) return "";
     return teaser.motion.type === "video"
       ? `<video class="media-alternate" data-motion-video data-src="./${asset(teaser.motion.src)}" muted loop playsinline preload="none" aria-hidden="true"></video>`
       : `<img class="media-alternate" data-motion-image data-src="./${asset(teaser.motion.src)}" alt="" aria-hidden="true"/>`;
   };
-  const teaser = (item, label) =>
-    `<div class="swap-media teaser-media" data-swap-media data-motion="true" role="button" tabindex="0" ${attribute(label, "aria-label")} aria-pressed="false"><img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>${motion(item)}</div>`;
+  const teaser = (item, label) => {
+    const controls = item.motion?.src
+      ? ` data-swap-media role="button" tabindex="0" ${attribute(label, "aria-label")} aria-pressed="false"`
+      : "";
+    return `<div class="teaser-media${controls ? " swap-media" : ""}"${controls}><img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>${motion(item)}</div>`;
+  };
   const date = (value) => {
     if (value === "TBD") return '<span class="education-date">TBD</span>';
     const [year, month] = value.split("-");
@@ -253,47 +272,25 @@ export const renderPublicationPage = (content, buildTime, slug) => {
     title: `${item.title} — ${content.profile.name}`,
     description: `${item.year} ${item.venue} publication by ${content.profile.name}.`,
   };
-  const { attribute, render, text } = createPage(
+  const { attribute, authors, authorNote, links, render, text } = createPage(
     content,
     buildTime,
     metadata,
   );
-  const linkAttributes = (href) =>
-    /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
-      ? ' target="_blank" rel="noreferrer"'
-      : "";
-  const resolvedAuthors = resolveAuthors(content, item.authors);
-  const authors = resolvedAuthors
-    .map(({ name, href, coFirst }) =>
-      href
-        ? `<a href="${escape(href)}" target="_blank" rel="noreferrer">${escape(name)}</a>${coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : ""}`
-        : `<span>${escape(name)}</span>${coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : ""}`,
-    )
-    .join(", ");
-  const authorNote = resolvedAuthors.some(({ coFirst }) => coFirst)
-    ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(content.ui.coFirst)}</p>`
-    : "";
-  const links = item.links
-    .filter(({ href }) => href !== item.titleUrl)
-    .map((link) =>
-      link.href
-        ? `<a href="${escape(link.href)}"${linkAttributes(link.href)}>${linkLabel(link, item.venue)}${icons.arrow}</a>`
-        : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(link, item.venue)}<span aria-hidden="true">＋</span></span>`,
-    )
-    .join("");
+  const pageLinks = item.links.filter(({ href }) => href !== item.titleUrl);
   const main = `
     <header class="paper-page-header">
       <a class="paper-page-back" href="../../">${icons.back}${text(content.ui.home)}</a>
       <div class="paper-page-heading">
         <p class="paper-page-meta">${publicationYear(item)} · ${text(item.venue)}</p>
         ${text(item.title, "h1", ' id="paper-title"')}
-        <p class="paper-page-authors">${authors}</p>
-        ${authorNote}
+        <p class="paper-page-authors">${authors(item.authors)}</p>
+        ${authorNote(item.authors)}
       </div>
     </header>
     <section class="paper-page-body" aria-labelledby="paper-title">
       ${text(content.ui.projectPageIntro, "p", ' class="paper-page-intro"')}
-      <div class="paper-page-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links}</div>
+      <div class="paper-page-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(pageLinks, item.venue)}</div>
     </section>`;
   return render(main, "paper-page-shell");
 };
@@ -309,20 +306,19 @@ export const renderResourcesPage = (content, buildTime) => {
     metadata,
   );
   const views = enabled(content.resourcePage.views);
-  const defaultView = views[0].id;
   const entry = (item) => {
     const link = item.href
-      ? `<a class="resource-entry-link" href="${escape(item.href)}" target="_blank" rel="noreferrer">${text(content.ui.openResource)}${icons.arrow}</a>`
+      ? `<a class="resource-entry-link" href="${escape(publicHref(item.href))}"${linkAttributes(item.href)}>${text(content.ui.openResource)}${icons.arrow}</a>`
       : `<span class="resource-entry-link resource-entry-link--empty" data-empty-link title="${escape(content.ui.replaceLink)}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
     return `<article class="resource-entry${item.href ? "" : " resource-entry--placeholder"}">${text(item.title, "h3")}${text(item.description, "p")}${link}</article>`;
   };
   const navigation = `
     <nav class="resource-category-nav" ${attribute(content.ui.resourceCategories, "aria-label")}>
-      ${views.map((view) => `<a href="#${view.id}" data-resource-view-link="${view.id}"${view.id === defaultView ? ' aria-current="page"' : ""}>${text(view.title)}</a>`).join("")}
+      ${views.map((view) => `<a href="#${view.id}" data-resource-view-link="${view.id}">${text(view.title)}</a>`).join("")}
     </nav>`;
   const panels = views
     .map((view) => `
-      <section class="resource-view" id="${view.id}" data-resource-view="${view.id}" aria-labelledby="${view.id}-title"${view.id === defaultView ? "" : " hidden"}>
+      <section class="resource-view" id="${view.id}" data-resource-view="${view.id}" aria-labelledby="${view.id}-title">
         <div class="resource-view-heading">
           ${text(view.title, "h2", ` id="${view.id}-title"`)}
           ${text(view.description, "p")}

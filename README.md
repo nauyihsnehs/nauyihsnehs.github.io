@@ -11,11 +11,13 @@ npm run dev
 
 Open the URL printed by Vite. The local content editor is available at `/admin/` and is not included in production builds.
 
-If Windows rejects port `5173` with `EACCES`, use:
+The dev server uses `127.0.0.1:5173`. If Windows reports `EACCES`, inspect the current TCP exclusions:
 
-```bash
-npm run dev -- --port 4173 --strictPort
+```powershell
+netsh interface ipv4 show excludedportrange protocol=tcp
 ```
+
+Choose an unused port outside every listed range, then override it with `npm run dev -- --port <port>`. Exclusions can change: `4173` currently falls within `4101–4200`, while `5173` is currently outside the excluded ranges. Do not delete Windows port reservations.
 
 ## Content
 
