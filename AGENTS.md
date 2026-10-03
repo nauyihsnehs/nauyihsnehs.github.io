@@ -36,7 +36,8 @@ npm run build
 - Keep the established minimal visual language: full-bleed content images, few neutral 1px separators, no decorative left highlight bars, and visible keyboard focus.
 - Preserve the English-only public site, theme, light/dark, responsive, reduced-motion, keyboard, and ARIA behavior. The admin UI remains bilingual.
 - Research Areas uses a three-column static grid with image/description reveals on hover or focus. At widths up to 720px it becomes a single column with visible descriptions and hidden images. There is no carousel or View Transition implementation.
-- Keep motion restrained to short color and opacity transitions. Preserve posters until alternate media is ready, cancel dismissed media activations, and stop playback when the page is hidden.
+- Keep motion user-triggered and subtle: 0.97 button presses (130ms), 2px Research/resource-link lifts and directional arrows/underlines (180ms), and 4px settings/contact panel entrances (220ms). Movement values are enabled only for `prefers-reduced-motion: no-preference`; hover motion requires a fine hover pointer.
+- Preserve keyboard/touch feedback and structural positioning. Publication, project, education, and resource-entry rows remain stationary. Preserve posters until alternate media is ready, cancel dismissed media activations, and stop playback when the page is hidden.
 - `src/appearance.js` supplies shared appearance logic for the generated early script and client controls; configured choices and defaults come from `src/content.json`.
 - Contact icons referenced by CSS masks resolve from `/icons/...`; `/assets/icons/...` is wrong in the deployed site.
 

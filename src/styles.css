@@ -25,9 +25,27 @@
   --motion-slow: 220ms;
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-press-scale: 1;
+  --motion-card-lift: 0px;
+  --motion-forward: 0px;
+  --motion-back: 0px;
+  --motion-panel-offset: 0px;
+  --motion-underline-duration: 0s;
   background: var(--canvas);
   color: var(--ink);
   scroll-behavior: smooth;
+}
+
+/* Movement is opt-in; reduced motion keeps every positional response at rest. */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --motion-press-scale: 0.97;
+    --motion-card-lift: -2px;
+    --motion-forward: 3px;
+    --motion-back: -2px;
+    --motion-panel-offset: 4px;
+    --motion-underline-duration: var(--motion-base);
+  }
 }
 
 :root[data-theme="claude"] {
@@ -368,7 +386,16 @@ a:focus-visible,
   backdrop-filter: blur(8px);
   transition: background-color var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+    color var(--motion-fast) var(--motion-ease),
+    scale var(--motion-fast) var(--motion-ease-out);
+}
+
+.settings-toggle:active,
+.floating-button:active,
+.control-group button:active,
+a.profile-icon-link:active,
+button.profile-icon-link:active {
+  scale: var(--motion-press-scale);
 }
 
 .settings-toggle {
@@ -414,8 +441,10 @@ a:focus-visible,
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  transition: opacity var(--motion-fast) var(--motion-ease),
-    visibility 0s linear var(--motion-base);
+  translate: 0 var(--motion-panel-offset);
+  transition: opacity var(--motion-slow) var(--motion-ease),
+    translate var(--motion-slow) var(--motion-ease-out),
+    visibility 0s linear var(--motion-slow);
 }
 
 .back-to-top {
@@ -425,7 +454,8 @@ a:focus-visible,
   text-decoration: none;
   visibility: hidden;
   transition: opacity var(--motion-fast) var(--motion-ease),
-    visibility 0s linear var(--motion-base);
+    visibility 0s linear var(--motion-base),
+    scale var(--motion-fast) var(--motion-ease-out);
 }
 
 .back-to-top[data-visible="true"] {
@@ -437,6 +467,7 @@ a:focus-visible,
 
 .settings[data-open="true"] .settings-panel {
   position: static;
+  translate: 0 0;
   opacity: 1;
   pointer-events: auto;
   transition-delay: 0s;
@@ -483,7 +514,8 @@ a:focus-visible,
   line-height: 1;
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+    color var(--motion-fast) var(--motion-ease),
+    scale var(--motion-fast) var(--motion-ease-out);
 }
 
 .control-group button[aria-pressed="true"] {
@@ -781,7 +813,8 @@ h1 {
   color: var(--secondary);
   font-size: 14.5px;
   text-decoration-color: transparent;
-  transition: color var(--motion-fast) var(--motion-ease);
+  transition: color var(--motion-fast) var(--motion-ease),
+    background-size var(--motion-underline-duration) var(--motion-ease-out);
 }
 
 .publication-links a,
@@ -790,20 +823,28 @@ h1 {
   background: linear-gradient(currentColor 0 0) left bottom / 0 1px no-repeat;
   color: var(--link);
   text-decoration-color: transparent;
-  transition: color var(--motion-fast) var(--motion-ease);
+  transition: color var(--motion-fast) var(--motion-ease),
+    background-size var(--motion-underline-duration) var(--motion-ease-out);
 }
 
-.profile-email-link:hover,
 .profile-email-link:focus-visible,
-.publication-links a:hover,
 .publication-links a:focus-visible,
-.project-links a:hover,
 .project-links a:focus-visible,
-.paper-page-links a:hover,
 .paper-page-links a:focus-visible {
   background-size: 100% 1px;
   color: var(--accent-heading);
   text-decoration-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .profile-email-link:hover,
+  .publication-links a:hover,
+  .project-links a:hover,
+  .paper-page-links a:hover {
+    background-size: 100% 1px;
+    color: var(--accent-heading);
+    text-decoration-color: transparent;
+  }
 }
 
 .profile-email-link span {
@@ -840,7 +881,8 @@ h1 {
   text-decoration: none;
   transition: background-color var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+    color var(--motion-fast) var(--motion-ease),
+    scale var(--motion-fast) var(--motion-ease-out);
 }
 
 .profile-icon-link:hover,
@@ -880,12 +922,15 @@ h1 {
   color: var(--ink);
   opacity: 1;
   transform: translateX(-50%);
-  transition: opacity 180ms var(--motion-ease);
+  translate: 0 0;
+  transition: opacity var(--motion-slow) var(--motion-ease),
+    translate var(--motion-slow) var(--motion-ease-out);
 }
 
 @starting-style {
   .profile-contact-popover {
     opacity: 0;
+    translate: 0 var(--motion-panel-offset);
   }
 }
 
@@ -953,11 +998,35 @@ h1 {
 }
 
 .publication-links svg,
-.project-links svg {
+.project-links svg,
+.paper-page-links svg {
   width: 0.72rem;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
+}
+
+.publication-links a svg,
+.project-links a svg,
+.paper-page-links a svg,
+a.resource-entry-link svg {
+  transition: translate var(--motion-base) var(--motion-ease-out);
+}
+
+.publication-links a:focus-visible svg,
+.project-links a:focus-visible svg,
+.paper-page-links a:focus-visible svg,
+a.resource-entry-link:focus-visible svg {
+  translate: var(--motion-forward) calc(0px - var(--motion-forward));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .publication-links a:hover svg,
+  .project-links a:hover svg,
+  .paper-page-links a:hover svg,
+  a.resource-entry-link:hover svg {
+    translate: var(--motion-forward) calc(0px - var(--motion-forward));
+  }
 }
 
 .publication-links .link-icon,
@@ -1023,10 +1092,12 @@ h1 {
   border-radius: var(--shape-radius);
   background: color-mix(in srgb, var(--surface) 25%, var(--canvas));
   transition: background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease);
+    border-color var(--motion-fast) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease-out);
 }
 
 .research-card:focus-visible {
+  translate: 0 var(--motion-card-lift);
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -1115,6 +1186,7 @@ h1 {
 
 @media (hover: hover) and (pointer: fine) {
   .research-card:hover {
+    translate: 0 var(--motion-card-lift);
     border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
     background: color-mix(in srgb, var(--accent) 8%, var(--canvas));
   }
@@ -1190,7 +1262,8 @@ h1 {
   text-decoration: none;
   transition: background-color var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+    color var(--motion-fast) var(--motion-ease),
+    translate var(--motion-base) var(--motion-ease-out);
 }
 
 .resource-card svg {
@@ -1199,6 +1272,25 @@ h1 {
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
+  transition: translate var(--motion-base) var(--motion-ease-out);
+}
+
+.resource-card:focus-visible {
+  translate: 0 var(--motion-card-lift);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .resource-card:hover {
+    translate: 0 var(--motion-card-lift);
+  }
+
+  .resource-card:hover svg {
+    translate: var(--motion-forward) 0;
+  }
+}
+
+.resource-card:focus-visible svg {
+  translate: var(--motion-forward) 0;
 }
 
 .resource-card:is(:hover, :focus-visible) {
@@ -1236,6 +1328,19 @@ h1 {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
+  transition: translate var(--motion-base) var(--motion-ease-out);
+}
+
+.resource-home-link:focus-visible svg,
+.paper-page-back:focus-visible svg {
+  translate: var(--motion-back) 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .resource-home-link:hover svg,
+  .paper-page-back:hover svg {
+    translate: var(--motion-back) 0;
+  }
 }
 
 .resource-home-link:is(:hover, :focus-visible),
@@ -1569,7 +1674,8 @@ h1 {
 .paper-page-authors a {
   background: linear-gradient(currentColor 0 0) left bottom / 0 1px no-repeat;
   text-decoration-color: transparent;
-  transition: color var(--motion-fast) var(--motion-ease);
+  transition: color var(--motion-fast) var(--motion-ease),
+    background-size var(--motion-underline-duration) var(--motion-ease-out);
 }
 
 .publication-item h3 a,
@@ -1582,13 +1688,24 @@ h1 {
   color: var(--accent-heading);
 }
 
-.publication-item h3 a:is(:hover, :focus-visible),
-.project-item h3 a:is(:hover, :focus-visible),
-.publication-authors a:is(:hover, :focus-visible),
-.paper-page-authors a:is(:hover, :focus-visible) {
+.publication-item h3 a:focus-visible,
+.project-item h3 a:focus-visible,
+.publication-authors a:focus-visible,
+.paper-page-authors a:focus-visible {
   background-size: 100% 1px;
   color: var(--accent-heading);
   text-decoration-color: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .publication-item h3 a:hover,
+  .project-item h3 a:hover,
+  .publication-authors a:hover,
+  .paper-page-authors a:hover {
+    background-size: 100% 1px;
+    color: var(--accent-heading);
+    text-decoration-color: transparent;
+  }
 }
 
 .publication-authors {
@@ -1721,7 +1838,7 @@ footer {
 :root[data-theme="spotify"] .profile-email-link {
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
 }
 
 @media (max-width: 600px) {
