@@ -228,6 +228,7 @@ const validationZh = {
   atLeastOneItem: "必须至少包含一个启用的条目",
   unsupportedChoice: "不支持的值：{value}",
   defaultChoice: "必须存在于 {field}",
+  modeOrder: "必须按顺序包含 auto、light、dark",
   unsupportedSection: "不支持的栏目：{id}",
   resourceIds: "ID 和顺序必须与首页资源栏目一致",
   resourceEnabled: "必须与对应的首页资源保持一致",

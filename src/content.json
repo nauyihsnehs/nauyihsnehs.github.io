@@ -4,17 +4,7 @@
     "description": "-"
   },
   "display": {
-    "defaultTheme": "white",
     "defaultMode": "auto",
-    "themes": [
-      "white",
-      "claude",
-      "linkedin",
-      "spotify",
-      "youtube",
-      "twitch",
-      "bilibili"
-    ],
     "modes": [
       "auto",
       "light",
@@ -716,7 +706,7 @@
   },
   "ui": {
     "loading": "Preparing the page…",
-    "noscript": "This page needs JavaScript for bilingual content and theme switching.",
+    "noscript": "Enable JavaScript to switch appearance and use interactive controls.",
     "skip": "Skip to content",
     "personalLinks": "Personal links",
     "emails": "Email addresses",
@@ -727,18 +717,8 @@
     "coFirst": "Co-first author",
     "projectPageIntro": "Project materials and implementation details will be added here.",
     "projectLinks": "Project links",
-    "theme": "Theme",
     "mode": "Appearance",
-    "settings": "Display settings",
-    "closeSettings": "Close settings",
-    "white": "OpenAI White",
-    "claude": "Claude",
-    "linkedin": "LinkedIn blue",
-    "spotify": "Spotify green",
-    "youtube": "YouTube red",
-    "twitch": "Twitch purple",
-    "bilibili": "Bilibili pink",
-    "auto": "Auto",
+    "auto": "Follow system",
     "light": "Light",
     "dark": "Dark",
     "resourceLinks": "Resource category links",

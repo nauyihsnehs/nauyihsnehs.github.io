@@ -30,6 +30,7 @@ const messages = {
   atLeastOneItem: "must contain at least one enabled item",
   unsupportedChoice: "unsupported value {value}",
   defaultChoice: "must exist in {field}",
+  modeOrder: "must contain auto, light, dark in this order",
   unsupportedSection: "unsupported section {id}",
   resourceIds: "IDs and order must match the homepage resources section",
   resourceEnabled: "must match the corresponding homepage resource",

@@ -26,7 +26,6 @@ const icons = {
   arrow: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M6 3h7v7"/></svg>',
   forward: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></svg>',
   back: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M13.5 8h-11M6.5 4l-4 4 4 4"/></svg>',
-  gear: '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.5v4.1M12 17.4v4.1M2.5 12h4.1M17.4 12h4.1M5.28 5.28l2.9 2.9M15.82 15.82l2.9 2.9M18.72 5.28l-2.9 2.9M8.18 15.82l-2.9 2.9"/></svg>',
   up: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg>',
   contact: '<svg class="section-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3.5 5.5h17v13h-17Z"/><path d="m4 6 8 7 8-7"/></svg>',
   research: '<svg class="section-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M4.2 8.2c1.8-3.1 4.3-4.6 6-3.6 1.8 1 2.1 4.1.3 7.2s-4.3 4.6-6 3.6c-1.8-1-2.1-4.1-.3-7.2Z"/><path d="M13.5 5c3.6 0 6.1 1.6 6.1 3.7s-2.5 3.7-6.1 3.7-6.1-1.6-6.1-3.7S9.9 5 13.5 5Z" transform="rotate(60 12 12)"/></svg>',
@@ -63,20 +62,10 @@ const linkIcon = (id, venue = "") => {
 const linkLabel = (item, venue = "") =>
   `${linkIcon(item.id, venue)}${escape(item.label)}`;
 
-const themeIcons = {
-  white: '<svg class="theme-logo theme-logo--openai" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M4.2 7.5l5.2 3M14.6 13.5l5.2 3M4.2 16.5l5.2-3M14.6 10.5l5.2-3"/><circle cx="12" cy="3" r="1.2"/><circle cx="12" cy="21" r="1.2"/><circle cx="4.2" cy="7.5" r="1.2"/><circle cx="19.8" cy="16.5" r="1.2"/><circle cx="4.2" cy="16.5" r="1.2"/><circle cx="19.8" cy="7.5" r="1.2"/></svg>',
-  claude: '<svg class="theme-logo theme-logo--claude" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3 5.3 18.7"/></svg>',
-  linkedin: '<svg class="theme-logo theme-logo--linkedin" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 17 12 7l6 10M8.4 13h7.2"/><circle cx="6" cy="17" r="1.6"/><circle cx="12" cy="7" r="1.6"/><circle cx="18" cy="17" r="1.6"/></svg>',
-  spotify: '<svg class="theme-logo theme-logo--spotify" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8.5c5.4-1.7 10.8-1.3 16 .9M5.5 12.5c4.5-1.2 8.9-.8 13.2.8M7 16.2c3.5-.7 6.8-.4 10 .7"/></svg>',
-  youtube: '<svg class="theme-logo theme-logo--youtube" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="3.5"/><path class="theme-logo-fill" d="m10 9.2 5 2.8-5 2.8Z"/></svg>',
-  twitch: '<svg class="theme-logo theme-logo--twitch" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 8 6-3 9-10 3-3-9Z"/><path d="M9.5 10v4M14.5 9v4"/></svg>',
-  bilibili: '<svg class="theme-logo theme-logo--bilibili" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8.5c3-2.8 6-2.8 8 0s5 2.8 8 0M4 15.5c3-2.8 6-2.8 8 0s5 2.8 8 0"/><circle cx="4" cy="8.5" r="1.25"/><circle cx="20" cy="15.5" r="1.25"/></svg>',
-};
-
 const modeIcons = {
-  auto: '<svg class="mode-logo" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="mode-logo-fill" d="M12 4.5a7.5 7.5 0 0 1 0 15Z"/></svg>',
-  light: '<svg class="mode-logo" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>',
-  dark: '<svg class="mode-logo" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 15.3A8 8 0 0 1 8.7 4.5a8 8 0 1 0 10.8 10.8Z"/></svg>',
+  auto: '<svg data-mode-icon="auto" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="mode-icon-fill" d="M12 4.5a7.5 7.5 0 0 1 0 15Z"/></svg>',
+  light: '<svg data-mode-icon="light" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg>',
+  dark: '<svg data-mode-icon="dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 15.3A8 8 0 0 1 8.7 4.5a8 8 0 1 0 10.8 10.8Z"/></svg>',
 };
 
 const publicHref = (href) => /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)
@@ -114,18 +103,14 @@ const createPage = (content, buildTime, metadata) => {
     items.some(({ coFirst }) => coFirst)
       ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(content.ui.coFirst)}</p>`
       : "";
-  const settings = `
-    <aside class="settings" data-settings data-open="false" data-pinned="false">
-      <button class="settings-toggle" type="button" data-settings-toggle data-open-label="${escape(content.ui.settings)}" data-close-label="${escape(content.ui.closeSettings)}" aria-label="${escape(content.ui.settings)}" aria-expanded="false" aria-controls="settings-panel">${icons.gear}</button>
-      <div class="settings-panel" id="settings-panel" inert role="group" ${attribute(content.ui.settings, "aria-label")}>
-        <div class="settings-row">${text(content.ui.theme)}<div class="control-group theme-group">${content.display.themes.map((value) => `<button class="theme-option" type="button" data-theme="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultTheme}">${themeIcons[value]}</button>`).join("")}</div></div>
-        <div class="settings-row">${text(content.ui.mode)}<div class="control-group mode-group">${content.display.modes.map((value) => `<button class="mode-option" type="button" data-mode="${value}" ${attribute(content.ui[value], "aria-label")} title="${escape(content.ui[value])}" aria-pressed="${value === content.display.defaultMode}">${modeIcons[value]}</button>`).join("")}</div></div>
-      </div>
-    </aside>`;
+  const modeLabels = Object.fromEntries(content.display.modes.map((mode) =>
+    [mode, `${content.ui.mode}: ${content.ui[mode]}`],
+  ));
+  const modeToggle = `<button class="floating-button mode-toggle" type="button" data-mode-toggle data-modes="${escape(JSON.stringify(content.display.modes))}" data-mode-labels="${escape(JSON.stringify(modeLabels))}" aria-label="${escape(modeLabels[content.display.defaultMode])}" disabled>${content.display.modes.map((mode) => modeIcons[mode]).join("")}</button>`;
   const render = (main, className = "") => {
     const body = `
       <a class="skip-link" id="skip-link" href="#main" ${attribute(content.ui.skip, "aria-label")}>${escape(content.ui.skip)}</a>
-      <div class="floating-tools">${settings}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a></div>
+      <div class="floating-tools">${modeToggle}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a></div>
       <main id="main" class="page-shell${className ? ` ${className}` : ""}">
         ${main}
         <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${escape(buildTime)}">${escape(formatBuildTime(buildTime))}</time></span></footer>
@@ -136,7 +121,6 @@ const createPage = (content, buildTime, metadata) => {
       title: metadata.title,
       description: metadata.description,
       htmlLang: "en",
-      theme: content.display.defaultTheme,
       mode: content.display.defaultMode,
     };
   };
@@ -148,15 +132,12 @@ export const renderAppearance = (display) => {
   return `<script>
     (() => {
       const display = ${choices};
-      let theme = display.defaultTheme;
       let mode = display.defaultMode;
       try {
-        const storedTheme = localStorage.getItem("academic-theme");
         const storedMode = localStorage.getItem("academic-color-mode");
-        if (display.themes.includes(storedTheme)) theme = storedTheme;
         if (display.modes.includes(storedMode)) mode = storedMode;
       } catch {}
-      (${applyAppearance.toString()})(theme, mode);
+      (${applyAppearance.toString()})(mode);
     })();
   </script>`;
 };

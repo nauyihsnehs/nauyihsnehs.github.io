@@ -11,15 +11,6 @@ const supportedSections = new Set([
   "projects",
   "resources",
 ]);
-const supportedThemes = new Set([
-  "white",
-  "claude",
-  "linkedin",
-  "spotify",
-  "youtube",
-  "twitch",
-  "bilibili",
-]);
 const supportedModes = new Set(["auto", "light", "dark"]);
 const imageExtensions = new Set([".avif", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"]);
 const videoExtensions = new Set([".mp4", ".webm"]);
@@ -409,13 +400,13 @@ const validateChoiceList = (values, field, supported) => {
   });
 };
 
-validateChoiceList(content.display.themes, "display.themes", supportedThemes);
 validateChoiceList(content.display.modes, "display.modes", supportedModes);
 if (
-  Array.isArray(content.display.themes) &&
-  !content.display.themes.includes(content.display.defaultTheme)
+  Array.isArray(content.display.modes) &&
+  (content.display.modes.length !== supportedModes.size ||
+    [...supportedModes].some((mode, index) => content.display.modes[index] !== mode))
 ) {
-  fail("display.defaultTheme", "defaultChoice", { field: "display.themes" });
+  fail("display.modes", "modeOrder");
 }
 if (
   Array.isArray(content.display.modes) &&
@@ -437,10 +428,7 @@ const requiredUi = [
   "coFirst",
   "projectPageIntro",
   "projectLinks",
-  "theme",
   "mode",
-  "settings",
-  "closeSettings",
   "resourceLinks",
   "replaceLink",
   "cyclePortrait",
@@ -453,7 +441,6 @@ const requiredUi = [
   "resourceEntries",
   "resourcePlaceholder",
   "openResource",
-  ...(Array.isArray(content.display.themes) ? content.display.themes : []),
   ...(Array.isArray(content.display.modes) ? content.display.modes : []),
 ];
 new Set(requiredUi).forEach((key) => requiredString(content.ui[key], `ui.${key}`));

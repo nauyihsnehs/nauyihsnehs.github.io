@@ -5,10 +5,9 @@ const app = document.querySelector("#app");
 const systemMode = matchMedia("(prefers-color-scheme: dark)");
 const hoverPointer = matchMedia("(hover: hover) and (pointer: fine)");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const settings = app.querySelector("[data-settings]");
-const settingsToggle = app.querySelector("[data-settings-toggle]");
-const settingsPanel = app.querySelector("#settings-panel");
-const appearanceButtons = app.querySelectorAll(".theme-option, .mode-option");
+const modeToggle = app.querySelector("[data-mode-toggle]");
+const modes = JSON.parse(modeToggle.dataset.modes);
+const modeLabels = JSON.parse(modeToggle.dataset.modeLabels);
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const backToTop = app.querySelector("[data-back-to-top]");
 const views = [...app.querySelectorAll("[data-resource-view]")];
@@ -22,29 +21,15 @@ const mediaStates = new Map([...app.querySelectorAll("[data-swap-media]")].map(
     controller: null,
   }],
 ));
-let settingsOpen = false;
-let settingsPinned = false;
 let contactTrigger;
 let contactPopover;
 let activeView;
 
-const updateAppearance = () => {
-  applyAppearance(root.dataset.theme, root.dataset.mode);
-  appearanceButtons.forEach((button) => {
-    const key = button.classList.contains("theme-option") ? "theme" : "mode";
-    button.setAttribute("aria-pressed", String(button.dataset[key] === root.dataset[key]));
-  });
+const updateAppearance = (mode = root.dataset.mode) => {
+  applyAppearance(mode);
+  modeToggle.setAttribute("aria-label", modeLabels[mode]);
+  modeToggle.disabled = false;
   themeColor.content = getComputedStyle(root).getPropertyValue("--canvas").trim();
-};
-
-const updateSettings = (open) => {
-  settingsOpen = open;
-  settings.dataset.open = String(open);
-  settings.dataset.pinned = String(settingsPinned);
-  settingsPanel.inert = !open;
-  settingsToggle.setAttribute("aria-expanded", String(open));
-  settingsToggle.setAttribute("aria-label", settingsPinned
-    ? settingsToggle.dataset.closeLabel : settingsToggle.dataset.openLabel);
 };
 
 const closeContact = (restoreFocus = false) => {
@@ -199,12 +184,14 @@ app.addEventListener("click", (event) => {
     return;
   }
   const contactButton = target.closest("[data-qr-contact]");
-  const appearance = target.closest(".theme-option, .mode-option");
   const portrait = target.closest("[data-portrait-carousel]");
   const media = target.closest("[data-swap-media]");
-  if (target.closest("[data-settings-toggle]")) {
-    settingsPinned = !settingsPinned;
-    updateSettings(settingsPinned);
+  if (target.closest("[data-mode-toggle]")) {
+    const mode = modes[(modes.indexOf(root.dataset.mode) + 1) % modes.length];
+    updateAppearance(mode);
+    try {
+      localStorage.setItem("academic-color-mode", mode);
+    } catch { /* Appearance still works when storage is unavailable. */ }
   } else if (target.closest("[data-contact-close]")) {
     closeContact(true);
   } else if (contactButton) {
@@ -213,22 +200,11 @@ app.addEventListener("click", (event) => {
     cyclePortrait(portrait);
   } else if (media) {
     startMedia(media, true);
-  } else if (appearance) {
-    const key = appearance.classList.contains("theme-option") ? "theme" : "mode";
-    root.dataset[key] = appearance.dataset[key];
-    try {
-      localStorage.setItem(key === "theme" ? "academic-theme" : "academic-color-mode", root.dataset[key]);
-    } catch { /* Appearance still works when storage is unavailable. */ }
-    updateAppearance();
   }
 });
 
 const pointerState = (event, entered) => {
   if (!hoverPointer.matches) return;
-  if (settings.contains(event.target) && !settings.contains(event.relatedTarget)) {
-    if (entered) updateSettings(true);
-    else if (!settingsPinned && !settings.contains(document.activeElement)) updateSettings(false);
-  }
   const media = event.target.closest("[data-swap-media]");
   if (!media || media.contains(event.relatedTarget)) return;
   if (entered) startMedia(media);
@@ -237,14 +213,10 @@ const pointerState = (event, entered) => {
 app.addEventListener("pointerover", (event) => pointerState(event, true));
 app.addEventListener("pointerout", (event) => pointerState(event, false));
 app.addEventListener("focusin", (event) => {
-  if (settings.contains(event.target)) updateSettings(true);
   const media = event.target.closest("[data-swap-media]");
   if (media) startMedia(media);
 });
 app.addEventListener("focusout", (event) => {
-  if (settings.contains(event.target) && !settings.contains(event.relatedTarget) && !settingsPinned) {
-    updateSettings(hoverPointer.matches && settings.matches(":hover"));
-  }
   const media = event.target.closest("[data-swap-media]");
   if (media && !media.contains(event.relatedTarget) && media.dataset.pinned !== "true" &&
       !(hoverPointer.matches && media.matches(":hover"))) stopMedia(media);
@@ -261,22 +233,13 @@ app.addEventListener("keydown", (event) => {
 
 document.addEventListener("click", (event) => {
   if (hasSelection(event.target)) return;
-  if (settingsOpen && !settings.contains(event.target)) {
-    settingsPinned = false;
-    updateSettings(false);
-  }
   if (!event.target.closest("[data-contact-anchor]")) closeContact();
   if (!event.target.closest("[data-swap-media]")) resetMedia();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  const restoreSettings = settingsOpen && settings.contains(document.activeElement) && !contactTrigger;
   closeContact(true);
   resetMedia();
-  settingsPinned = false;
-  // Focus can open the panel, so restore it before applying the closed state.
-  if (restoreSettings) settingsToggle.focus();
-  updateSettings(false);
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) resetMedia(); });
 reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) resetMedia(); });

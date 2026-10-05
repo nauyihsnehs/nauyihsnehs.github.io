@@ -65,7 +65,7 @@ export default defineConfig({
         return html
           .replace(
             /<html[^>]*>/,
-            `<html lang="${site.htmlLang}" data-theme="${site.theme}" data-mode="${site.mode}" data-resolved-mode="${site.mode === "dark" ? "dark" : "light"}">`,
+            `<html lang="${site.htmlLang}" data-mode="${site.mode}" data-resolved-mode="${site.mode === "dark" ? "dark" : "light"}">`,
           )
           .replaceAll("__TITLE__", () => escape(site.title))
           .replaceAll("__DESCRIPTION__", () => escape(site.description))
