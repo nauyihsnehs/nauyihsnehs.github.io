@@ -823,16 +823,16 @@ a.resource-entry-link:focus-visible svg {
   content: "·";
 }
 
-.research-card:focus {
+.research-card:focus-within {
   border-color: color-mix(in srgb, var(--accent) 65%, var(--line));
   background: var(--accent-hover);
 }
 
-.research-card:focus .research-visual img {
+.research-card:focus-within .research-visual img {
   opacity: 0;
 }
 
-.research-card:focus .research-description {
+.research-card:focus-within .research-description {
   opacity: 1;
 }
 
@@ -1424,7 +1424,7 @@ a.resource-entry-link:focus-visible svg {
 }
 
 .paper-page-heading {
-  max-width: 780px;
+  max-width: 900px;
 }
 
 .paper-page-meta {
@@ -1447,12 +1447,394 @@ a.resource-entry-link:focus-visible svg {
 }
 
 .paper-page-body {
-  max-width: 680px;
+  max-width: 900px;
   padding: 2rem 0 1rem;
+}
+
+.paper-contents-toggle {
+  position: relative;
+}
+
+.paper-contents-toggle > summary {
+  list-style: none;
+}
+
+.paper-contents-toggle > summary::-webkit-details-marker {
+  display: none;
+}
+
+.paper-contents-toggle[open] > summary {
+  border-color: var(--accent);
+  color: var(--accent-heading);
+}
+
+.paper-contents {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.75rem);
+  width: 320px;
+  max-width: calc(100vw - 2rem);
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-radius);
+  background: var(--canvas);
+}
+
+/* Floating panels and paper tables share themed scrollbars. */
+:where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll)::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll)::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll)::-webkit-scrollbar-thumb:hover {
+    background: var(--secondary);
+  }
+
+  :where(.paper-contents, .paper-reference-popover-body, .paper-prose .prose-scroll)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+.paper-contents p {
+  margin: 0 0 0.6rem;
+  color: var(--secondary);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.paper-contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-contents li + li {
+  margin-top: 0.25rem;
+}
+
+.paper-contents-subsection {
+  padding-left: 1rem;
+}
+
+.paper-contents a {
+  display: block;
+  padding: 0.4rem 0.65rem;
+  border-radius: 12px;
+  color: var(--secondary);
+  font-size: 14.5px;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.paper-contents a:is(:hover, :focus-visible) {
+  background: var(--surface);
+  color: var(--accent-heading);
+}
+
+.paper-contents a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .paper-page-intro {
   color: var(--secondary);
+}
+
+.rich-text code,
+.paper-prose code {
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.rich-text strong,
+.paper-prose strong {
+  font-weight: 600;
+}
+
+.paper-prose {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.paper-prose > :where(p, h2, h3, h4, h5, h6, ul, ol, blockquote, pre) {
+  max-width: 900px;
+}
+
+.paper-prose :where(h2, h3, h4, h5, h6, figure, .paper-table-caption, .math-scroll) {
+  scroll-margin-top: 2rem;
+}
+
+.paper-prose > :first-child {
+  margin-top: 0;
+}
+
+.paper-prose :where(h2, h3, h4, h5, h6) {
+  margin: 2rem 0 0.75rem;
+  color: var(--accent-heading);
+  line-height: 1.3;
+}
+
+.paper-prose :where(p, ul, ol, blockquote, pre, .prose-scroll) {
+  margin: 0 0 1.25rem;
+}
+
+.paper-prose :where(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.paper-prose li + li {
+  margin-top: 0.35rem;
+}
+
+.paper-prose blockquote {
+  margin-left: 1.25rem;
+  color: var(--secondary);
+}
+
+.paper-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.paper-prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.paper-figure {
+  margin: 1.75rem 0;
+}
+
+.paper-figure-half {
+  width: 100%;
+  max-width: 450px;
+  margin-inline: auto;
+}
+
+.paper-figure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin: 1.75rem 0;
+}
+
+.paper-figure-row > p {
+  min-width: 0;
+  margin: 0;
+}
+
+.paper-figure-row > figure {
+  min-width: 0;
+  margin-block: 0;
+}
+
+@media (min-width: 1024px) {
+  .paper-figure-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  .paper-figure-half {
+    max-width: 100%;
+  }
+}
+
+.paper-figure-image {
+  display: block;
+  background: #fff;
+}
+
+.paper-figure-image img {
+  width: 100%;
+}
+
+.paper-figure figcaption {
+  max-width: 100%;
+  margin-top: 0.65rem;
+  color: var(--secondary);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.paper-prose pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: var(--shape-radius);
+  background: var(--surface);
+  font-size: 0.9em;
+  line-height: 1.6;
+}
+
+.paper-prose pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.paper-prose .prose-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.paper-prose table {
+  width: auto;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.paper-prose .paper-table-caption {
+  margin-bottom: 0.5rem;
+  color: var(--secondary);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.paper-prose :where(th, td) {
+  padding: 0.3rem 0.55rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.paper-prose th {
+  font-weight: 600;
+}
+
+.paper-prose hr {
+  margin: 2rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.paper-reference,
+.paper-reference-popover {
+  color: var(--secondary);
+  font-family: Arial, Helvetica, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.paper-prose .paper-reference,
+.paper-reference-popover .paper-reference {
+  margin: 0 0 0.75rem;
+}
+
+.paper-reference-popover .paper-reference:last-child {
+  margin-bottom: 0;
+}
+
+.paper-citation {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.paper-citation:enabled,
+.paper-crossref {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.paper-citation:enabled:is(:hover, :focus-visible),
+.paper-crossref:is(:hover, :focus-visible) {
+  color: var(--accent-heading);
+  text-decoration-style: solid;
+}
+
+.paper-reference-popover {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: min(60vh, 480px);
+  flex-direction: column;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--shape-radius);
+  background: var(--canvas);
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity var(--motion-slow) var(--motion-ease),
+    translate var(--motion-slow) var(--motion-ease-out);
+}
+
+@starting-style {
+  .paper-reference-popover {
+    opacity: 0;
+    translate: 0 var(--motion-panel-offset);
+  }
+}
+
+.paper-reference-popover-header {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0 1.75rem 0.6rem 0;
+  color: var(--accent-heading);
+  overflow-wrap: anywhere;
+}
+
+.paper-reference-popover-header .contact-popover-close {
+  top: -0.25rem;
+  right: -0.25rem;
+}
+
+.paper-reference-popover-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.2rem;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.paper-crossref:focus-visible,
+.paper-citation:focus-visible,
+.paper-reference-popover :is(a, button):focus-visible,
+.paper-prose [tabindex="-1"]:focus-visible,
+.paper-prose [tabindex="0"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .paper-page-links {

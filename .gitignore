@@ -2,3 +2,12 @@ node_modules/
 dist/
 .DS_Store
 *:Zone.Identifier
+
+*.jpg
+*.jpeg
+*.png
+*.gif
+
+*.pdf
+*.tex
+*.bib

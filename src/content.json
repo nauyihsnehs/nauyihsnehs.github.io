@@ -231,6 +231,7 @@
           "venueShort": "TIP",
           "title": "Illumination Explorer: All-Frequency Illumination Estimation via HEALPix-Guided Diffusion",
           "titleUrl": "papars/illumination-explorer/",
+          "bodyMarkdownPath": "src/papers/illumination-explorer.md",
           "authors": [
             {
               "id": "illumination-explorer-zhongyun-bao",
@@ -295,6 +296,7 @@
           "venueShort": "TOG",
           "title": "STGlight: Online Indoor Lighting Estimation via Spatio-Temporal Gaussian Fusion",
           "titleUrl": "papars/stglight/",
+          "bodyMarkdownPath": "src/papers/stglight.md",
           "authors": [
             {
               "id": "stglight-shiyuan-shen",
@@ -361,6 +363,7 @@
           "venueShort": "TVCG",
           "title": "IllumiDiff: Indoor Illumination Estimation From a Single Image With Diffusion Model",
           "titleUrl": "papars/illumidiff/",
+          "bodyMarkdownPath": "src/papers/illumidiff.md",
           "authors": [
             {
               "id": "illumidiff-shiyuan-shen",

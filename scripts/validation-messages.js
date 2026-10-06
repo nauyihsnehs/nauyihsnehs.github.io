@@ -36,6 +36,19 @@ const messages = {
   resourceEnabled: "must match the corresponding homepage resource",
   missingSection: "missing {id} section",
   legacyLanguageField: "language field {key} is not supported",
+  markdownPath: "must name a .md file directly under src/papers/; invalid path {source}",
+  markdownMissing: "Markdown file does not exist: {source}",
+  markdownRead: "cannot read Markdown file: {source}",
+  markdownProjectPage: "Markdown body requires one of the existing /papars/* project pages",
+  markdownFormula: "invalid formula in {source}: {message}",
+  markdownInlineMath: "only inline formulas are allowed in {source}; put display formulas in the paper body",
+  markdownHeading: "headings in {source} must start at ##; the page already has a title",
+  markdownImage: "images in {source} must use /content/... paths; invalid image {value}",
+  markdownImageDimensions: "cannot read WebP dimensions in {source}: {value}",
+  markdownAnchor: "duplicate paper anchor in {source}: {value}",
+  markdownReferenceTarget: "missing cross-reference target in {source}: {value}",
+  markdownFigureLayout: "invalid figure layout in {source}: {value}",
+  markdownFigureParagraph: "aside figure in {source} must immediately follow a text paragraph: {value}",
 };
 
 const interpolate = (template, params = {}) =>

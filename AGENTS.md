@@ -8,6 +8,8 @@
 - Production entries are `/`, `/resources/`, and three publication project pages under `/papars/*`. Resource categories are hash views when JavaScript is available; otherwise all enabled categories remain readable.
 - `/admin/` and `/__admin/*` exist only in Vite development through `scripts/admin-server.js`; they must never become production inputs.
 - Custom media belongs under `public/content/`. Content paths are relative to `public/`, for example `content/profile/photo.webp`.
+- Introductory/description fields use inline Markdown; optional publication `bodyMarkdownPath` references point to independent English `.md` files directly under `src/papers/`. Metadata, titles, and author names remain plain text.
+- `src/markdown.js` renders Markdown and KaTeX HTML/MathML on the development/build side. Formula CSS/fonts are local and included only on pages with formulas; public client scripts must not import the parser. Paper Markdown starts headings at `##` and uses `/content/...` images.
 
 ## Development and checks
 
@@ -28,6 +30,7 @@ npm run build
 - Content values are English scalars or arrays; list records have stable unique IDs.
 - The homepage `resources` items and `resourcePage.views` must have the same IDs, order, and enabled state. The admin editor synchronizes them and validation enforces them.
 - Run `npm run content:check` after direct content or media edits.
+- Content validation also checks referenced Markdown files, local body images, and formula syntax. Edit paper bodies in a code editor; the admin only saves their file references and previews saved project pages.
 - The local admin uses explicit saving, validates before an atomic write, and stores uploaded JPEG/PNG/WebP images as compressed WebP files in `public/content/uploads/`.
 - Replacing a media reference does not delete the old file automatically.
 

@@ -5,6 +5,7 @@ import {
   setLanguage,
   t,
 } from "./i18n.js";
+import { publicationPageSlug } from "../src/publication-pages.js";
 
 const app = document.querySelector("#admin-app");
 const pendingUploads = new Map();
@@ -85,7 +86,9 @@ const inputField = (label, path, options = {}) => {
 
 const textField = (label, path, options = {}) => {
   const value = valueAt(path) ?? "";
-  return `<label class="field"><span class="field-label">${escapeHtml(t(label))}</span><textarea class="textarea" rows="${options.rows || 3}" data-path="${escapeHtml(path)}"${options.list ? ' data-value-kind="list"' : ""} placeholder="${escapeHtml(t(options.placeholder || ""))}">${escapeHtml(options.list ? value.join("\n") : value)}</textarea>${options.hint ? `<span class="field-hint">${escapeHtml(t(options.hint))}</span>` : ""}</label>`;
+  const supportsMarkdown = /^(?:profile\.introduction|sections\.\d+\.items\.\d+\.description|resourcePage\.(?:introduction|views\.\d+\.(?:description|items\.\d+\.description)))$/.test(path);
+  const hint = options.hint || (supportsMarkdown ? "markdownInlineHint" : "");
+  return `<label class="field"><span class="field-label">${escapeHtml(t(label))}</span><textarea class="textarea" rows="${options.rows || 3}" data-path="${escapeHtml(path)}"${options.list ? ' data-value-kind="list"' : ""} placeholder="${escapeHtml(t(options.placeholder || ""))}">${escapeHtml(options.list ? value.join("\n") : value)}</textarea>${hint ? `<span class="field-hint">${escapeHtml(t(hint))}</span>` : ""}</label>`;
 };
 
 const localizedField = (label, path, options = {}) =>
@@ -168,7 +171,7 @@ const templates = {
   academicLink: () => ({ id: newId("link"), enabled: true, platform: "website", label: "Website", href: "", icon: "icons/github.svg" }),
   socialLink: () => ({ id: newId("social"), enabled: true, platform: "social", label: "Social", href: "", icon: "icons/x.svg", qr: "", account: "" }),
   research: () => ({ id: newId("research"), enabled: true, title: "New research area", keywords: ["Keyword"], description: "Research area description", image: { src: "content/shared/teaser-placeholder.svg", alt: "Research area illustration" } }),
-  publication: () => ({ id: newId("publication"), enabled: true, year: String(new Date().getFullYear()), venueShort: "VENUE", title: "New publication", titleUrl: "", authors: [{ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }], venue: "Conference or journal", note: "Publication", links: [], teaser: { poster: "content/shared/teaser-placeholder.svg", alt: "Publication preview" } }),
+  publication: () => ({ id: newId("publication"), enabled: true, year: String(new Date().getFullYear()), venueShort: "VENUE", title: "New publication", titleUrl: "", bodyMarkdownPath: "", authors: [{ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }], venue: "Conference or journal", note: "Publication", links: [], teaser: { poster: "content/shared/teaser-placeholder.svg", alt: "Publication preview" } }),
   author: () => ({ id: newId("author"), name: "Author", href: "" }),
   publicationAuthor: () => ({ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }),
   link: () => ({ id: newId("link"), label: "Link", href: "" }),
@@ -259,9 +262,14 @@ const renderPublicationAuthors = (path) =>
   });
 const renderLinks = (path) => listEditor({ title: "相关链接", path, template: "link", addLabel: "添加链接", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: item.label, body: `<div class="field-grid">${inputField("名称", `${itemPath}.label`)}${inputField("链接", `${itemPath}.href`, { type: "url" })}</div>` }); } });
 
+const publicationBodyEditor = (item, path) => {
+  const slug = publicationPageSlug(item.titleUrl);
+  return `<div class="sublist" data-publication-body><h2 class="panel-title">${escapeHtml(t("论文正文"))}</h2>${inputField("Markdown 文件路径（可选）", `${path}.bodyMarkdownPath`, { placeholder: `src/papers/${slug || "paper"}.md`, hint: "paperMarkdownHint" })}${slug ? `<button class="button" type="button" data-action="preview" data-preview-path="/papars/${slug}/">${escapeHtml(t("预览项目页"))}</button>` : `<p class="panel-description">${escapeHtml(t("paperProjectHint"))}</p>`}</div>`;
+};
+
 const renderPublications = () => {
   const path = `${sectionPath("publications")}.items`;
-  return `${sectionSettings("publications")}${listEditor({ title: "论文列表", path, template: "publication", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `${t("论文")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("发表简称", `${itemPath}.venueShort`)}${inputField("年份", `${itemPath}.year`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}</div>${localizedField("标题", `${itemPath}.title`)}${localizedField("发表场所", `${itemPath}.venue`)}${localizedField("说明", `${itemPath}.note`)}<div class="sublist">${renderPublicationAuthors(`${itemPath}.authors`)}</div><div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">${t("预览媒体")}</h2>${teaserEditor(`${itemPath}.teaser`)}</div>` }); } })}`;
+  return `${sectionSettings("publications")}${listEditor({ title: "论文列表", path, template: "publication", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `${t("论文")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("发表简称", `${itemPath}.venueShort`)}${inputField("年份", `${itemPath}.year`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}</div>${localizedField("标题", `${itemPath}.title`)}${localizedField("发表场所", `${itemPath}.venue`)}${localizedField("说明", `${itemPath}.note`)}${publicationBodyEditor(item, itemPath)}<div class="sublist">${renderPublicationAuthors(`${itemPath}.authors`)}</div><div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">${t("预览媒体")}</h2>${teaserEditor(`${itemPath}.teaser`)}</div>` }); } })}`;
 };
 
 const renderEducation = () => {
@@ -461,6 +469,13 @@ app.addEventListener("input", (event) => {
     updateAuthorReferences(previousValue, value);
   }
   if (control.dataset.path.startsWith("resourcePage.views.")) syncResourceSection();
+  if (control.dataset.path.endsWith(".titleUrl")) {
+    const editor = control.closest(".item-card")?.querySelector("[data-publication-body]");
+    if (editor) {
+      const path = control.dataset.path.slice(0, -".titleUrl".length);
+      editor.outerHTML = publicationBodyEditor(valueAt(path), path);
+    }
+  }
   validationErrors = [];
   markDirty();
 });
@@ -502,7 +517,7 @@ app.addEventListener("click", (event) => {
   }
   if (action === "preview") {
     if (dirty && !confirm(t("previewConfirm"))) return;
-    window.open("/", "_blank", "noopener");
+    window.open(button.dataset.previewPath || "/", "_blank", "noopener");
     return;
   }
   if (action === "locate-error") {

@@ -1,6 +1,10 @@
 import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { renderMarkdown } from "../src/markdown.js";
+import { publicationPageSlug } from "../src/publication-pages.js";
+import { readMarkdownImage, readPublicationMarkdown } from "./publication-markdown.js";
+
 export const validateContent = (content, publicRoot) => {
 const errors = [];
 const supportedSections = new Set([
@@ -51,6 +55,45 @@ const optionalString = (value, field) => {
     return false;
   }
   return true;
+};
+
+const checkMarkdown = (value, field, inline = true, source = field) => {
+  try {
+    renderMarkdown(value, {
+      inline,
+      onImage: (value) => {
+        asset(value, field);
+        return existsSync(path.resolve(publicRoot, value))
+          ? readMarkdownImage(value, publicRoot)
+          : undefined;
+      },
+    });
+  } catch (error) {
+    if (!error.code?.startsWith("markdown")) throw error;
+    fail(field, error.code, { source, ...error.params });
+  }
+};
+
+const richString = (value, field) => {
+  if (requiredString(value, field)) checkMarkdown(value, field);
+};
+
+const publicationMarkdown = (item, field) => {
+  const value = item.bodyMarkdownPath;
+  const bodyField = `${field}.bodyMarkdownPath`;
+  if (value === undefined || value === "") return;
+  if (!optionalString(value, bodyField)) return;
+  if (!publicationPageSlug(item.titleUrl)) {
+    fail(bodyField, "markdownProjectPage");
+    return;
+  }
+  try {
+    const source = readPublicationMarkdown(value, path.dirname(publicRoot));
+    checkMarkdown(source, bodyField, false, value);
+  } catch (error) {
+    if (!error.code?.startsWith("markdown")) throw error;
+    fail(bodyField, error.code, error.params);
+  }
 };
 
 const stringList = (value, field) => {
@@ -261,7 +304,7 @@ const validateResearch = (section, field) => {
     enabled(item.enabled, `${itemField}.enabled`);
     requiredString(item.title, `${itemField}.title`);
     stringList(item.keywords, `${itemField}.keywords`);
-    requiredString(item.description, `${itemField}.description`);
+    richString(item.description, `${itemField}.description`);
     if (!isObject(item.image)) {
       fail(`${itemField}.image`, "object");
       return;
@@ -299,6 +342,7 @@ const validatePublications = (section, field) =>
     requiredString(item.note, `${itemField}.note`);
     linkList(item.links, `${itemField}.links`);
     teaser(item.teaser, `${itemField}.teaser`);
+    publicationMarkdown(item, itemField);
   });
 
 const validateEducation = (section, field) =>
@@ -322,7 +366,7 @@ const validateProjects = (section, field) =>
     enabled(item.enabled, `${itemField}.enabled`);
     requiredString(item.title, `${itemField}.title`);
     href(item.titleUrl, `${itemField}.titleUrl`);
-    requiredString(item.description, `${itemField}.description`);
+    richString(item.description, `${itemField}.description`);
     linkList(item.links, `${itemField}.links`);
     teaser(item.teaser, `${itemField}.teaser`);
   });
@@ -341,7 +385,7 @@ const validateResourcePage = (value, field) => {
   requiredString(value.title, `${field}.title`);
   requiredString(value.metaTitle, `${field}.metaTitle`);
   requiredString(value.description, `${field}.description`);
-  requiredString(value.introduction, `${field}.introduction`);
+  richString(value.introduction, `${field}.introduction`);
   if (
     !Array.isArray(value.views) ||
     !value.views.some((view) => isObject(view) && view.enabled)
@@ -351,7 +395,7 @@ const validateResourcePage = (value, field) => {
   list(value.views, `${field}.views`, (view, viewField) => {
     enabled(view.enabled, `${viewField}.enabled`);
     requiredString(view.title, `${viewField}.title`);
-    requiredString(view.description, `${viewField}.description`);
+    richString(view.description, `${viewField}.description`);
     if (
       !Array.isArray(view.items) ||
       !view.items.some((item) => isObject(item) && item.enabled)
@@ -361,7 +405,7 @@ const validateResourcePage = (value, field) => {
     list(view.items, `${viewField}.items`, (item, itemField) => {
       enabled(item.enabled, `${itemField}.enabled`);
       requiredString(item.title, `${itemField}.title`);
-      requiredString(item.description, `${itemField}.description`);
+      richString(item.description, `${itemField}.description`);
       href(item.href, `${itemField}.href`);
     });
   });
@@ -381,7 +425,7 @@ requiredString(content.site.title, "site.title");
 requiredString(content.site.description, "site.description");
 requiredString(content.profile.name, "profile.name");
 requiredString(content.profile.role, "profile.role");
-requiredString(content.profile.introduction, "profile.introduction");
+richString(content.profile.introduction, "profile.introduction");
 requiredString(content.profile.initials, "profile.initials");
 assetList(content.profile.portrait.sources, "profile.portrait.sources");
 requiredString(content.profile.portrait.alt, "profile.portrait.alt");

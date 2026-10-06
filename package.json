@@ -14,8 +14,11 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
+    "@mdit/plugin-tex": "^1.1.2",
     "eslint": "^9.30.0",
     "globals": "^16.3.0",
+    "katex": "^0.19.0",
+    "markdown-it": "^15.0.2",
     "vite": "^7.0.4"
   }
 }

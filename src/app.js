@@ -1,4 +1,5 @@
 import { applyAppearance } from "./appearance.js";
+import { setupPaperReferences } from "./paper-reference-popover.js";
 
 const root = document.documentElement;
 const app = document.querySelector("#app");
@@ -10,6 +11,7 @@ const modes = JSON.parse(modeToggle.dataset.modes);
 const modeLabels = JSON.parse(modeToggle.dataset.modeLabels);
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const backToTop = app.querySelector("[data-back-to-top]");
+const paperContents = app.querySelector("[data-paper-contents]");
 const views = [...app.querySelectorAll("[data-resource-view]")];
 const viewLinks = app.querySelectorAll("[data-resource-view-link]");
 const portraits = new Map([...app.querySelectorAll("[data-portrait-carousel]")].map(
@@ -40,6 +42,24 @@ const closeContact = (restoreFocus = false) => {
   if (restoreFocus) contactTrigger.focus();
   contactTrigger = null;
 };
+
+const closePaperContents = (restoreFocus = false) => {
+  if (!paperContents?.open) return;
+  paperContents.open = false;
+  if (restoreFocus) paperContents.querySelector("summary").focus();
+};
+
+paperContents?.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.button !== 0 ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  closePaperContents();
+  const heading = document.getElementById(link.hash.slice(1));
+  if (heading) {
+    heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }
+});
 
 const toggleContact = (button) => {
   const open = contactTrigger === button;
@@ -233,11 +253,16 @@ app.addEventListener("keydown", (event) => {
 
 document.addEventListener("click", (event) => {
   if (hasSelection(event.target)) return;
+  if (!event.target.closest("[data-paper-contents]")) closePaperContents();
   if (!event.target.closest("[data-contact-anchor]")) closeContact();
   if (!event.target.closest("[data-swap-media]")) resetMedia();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (paperContents?.open) {
+    event.preventDefault();
+    closePaperContents(true);
+  }
   closeContact(true);
   resetMedia();
 });
@@ -248,6 +273,7 @@ addEventListener("scroll", updateBackToTop, { passive: true });
 addEventListener("resize", updateBackToTop);
 addEventListener("hashchange", updateResourceView);
 
+setupPaperReferences(app);
 updateAppearance();
 updateResourceView();
 updateBackToTop();
