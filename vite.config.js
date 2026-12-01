@@ -13,7 +13,7 @@ import {
   renderSite,
 } from "./src/render.js";
 
-const MAINTENANCE_MODE = false;
+const MAINTENANCE_MODE = true;
 
 const escape = (value) =>
   value
