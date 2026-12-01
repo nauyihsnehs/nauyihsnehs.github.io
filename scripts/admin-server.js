@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -71,9 +71,16 @@ const safeBaseName = (value) => {
 };
 
 const saveContent = async (content) => {
-  const temporary = `${contentPath}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(content, null, 2)}\n`, "utf8");
-  await rename(temporary, contentPath);
+  const data = `${JSON.stringify(content, null, 2)}\n`;
+  const temporary = `${contentPath}.${randomBytes(16).toString("hex")}.tmp`;
+  const file = await open(temporary, "wx");
+  try {
+    await file.writeFile(data).finally(() => file.close());
+    await rename(temporary, contentPath);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
 };
 
 const handleContent = async (request, response) => {
@@ -90,7 +97,13 @@ const handleContent = async (request, response) => {
     return;
   }
   const body = await readBody(request, contentLimit);
-  const payload = JSON.parse(body.toString("utf8"));
+  let payload;
+  try {
+    payload = JSON.parse(body.toString("utf8"));
+  } catch {
+    send(response, 400, { error: "invalidJson" });
+    return;
+  }
   const errors = validateContent(payload?.content, publicRoot);
   if (errors.length) {
     send(response, 422, { error: "contentValidationFailed", errors });

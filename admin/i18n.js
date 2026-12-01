@@ -161,6 +161,8 @@ const messages = {
     webpOnly: "Only WebP uploads are accepted",
     invalidWebp: "Invalid WebP image",
     invalidUploadPath: "Invalid upload path",
+    invalidJson: "The request body must contain valid JSON",
+    imageProcessing: "Processing image…",
     requestTooLarge: "Request is too large",
     localAdminRequestFailed: "Local admin request failed",
     contentValidationFailed: "Content validation failed",
@@ -198,6 +200,8 @@ const messages = {
     webpOnly: "只接受 WebP 上传",
     invalidWebp: "无效的 WebP 图片",
     invalidUploadPath: "无效的上传路径",
+    invalidJson: "请求正文必须是有效的 JSON",
+    imageProcessing: "正在处理图片…",
     requestTooLarge: "请求过大",
     localAdminRequestFailed: "本地管理请求失败",
     contentValidationFailed: "内容校验失败",
@@ -233,6 +237,8 @@ const validationZh = {
   yearFormat: "必须是四位年份或 20XX/20XY 占位符",
   unknownAuthor: "未知作者：{id}",
   duplicateAuthor: "作者重复：{id}",
+  missingPublicationPage: "请将一篇论文的标题链接设为 /papars/{slug}/",
+  duplicatePublicationPage: "另一篇论文已使用 /papars/{slug}/",
   atLeastOneView: "必须至少包含一个启用的分类",
   atLeastOneItem: "必须至少包含一个启用的条目",
   unsupportedChoice: "不支持的值：{value}",
@@ -256,19 +262,6 @@ const validationZh = {
   markdownReferenceTarget: "{source} 中的交叉引用目标不存在：{value}",
   markdownFigureLayout: "{source} 中的图片布局无效：{value}",
   markdownFigureParagraph: "{source} 中的并排图片必须紧邻在文字段落之后：{value}",
-};
-
-const serverMessages = {
-  zh: {
-    methodNotAllowed: "不支持此请求方法",
-    sameOriginOnly: "只允许本地同源请求",
-    webpOnly: "只接受 WebP 上传",
-    invalidWebp: "无效的 WebP 图片",
-    invalidUploadPath: "无效的上传路径",
-    requestTooLarge: "请求过大",
-    localAdminRequestFailed: "本地管理请求失败",
-    contentValidationFailed: "内容校验失败",
-  },
 };
 
 const interpolate = (value, params = {}) =>
@@ -322,6 +315,6 @@ export const formatAdminValidationError = (error) => {
 };
 
 export const formatServerError = (code) =>
-  serverMessages[currentLanguage]?.[code] || messages.en[code] || code;
+  messages[currentLanguage][code] || messages.en[code] || code;
 
 setLanguage(currentLanguage);

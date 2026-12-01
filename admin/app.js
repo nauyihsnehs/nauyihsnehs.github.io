@@ -23,6 +23,7 @@ const navigation = [
 ];
 
 let content;
+let savedContent;
 let activeView = "basics";
 let dirty = false;
 let saving = false;
@@ -65,18 +66,21 @@ const markDirty = (message = "有未保存的更改") => {
   updateToolbar();
 };
 
+const processingImage = () => [...pendingUploads.values()].some((upload) => !upload.blob);
+const toolbarMessage = () => {
+  if (saving) return t("正在保存…");
+  if (processingImage()) return t("imageProcessing");
+  return typeof saveMessage === "string" ? t(saveMessage) : t(saveMessage.key, saveMessage.params);
+};
+
 const updateToolbar = () => {
   const state = document.querySelector("[data-save-state]");
   const save = document.querySelector("[data-action='save']");
   if (state) {
-    state.textContent = saving
-      ? t("正在保存…")
-      : typeof saveMessage === "string"
-        ? t(saveMessage)
-        : t(saveMessage.key, saveMessage.params);
+    state.textContent = toolbarMessage();
     state.dataset.dirty = String(dirty);
   }
-  if (save) save.disabled = saving || !dirty;
+  if (save) save.disabled = saving || !dirty || processingImage();
 };
 
 const inputField = (label, path, options = {}) => {
@@ -132,14 +136,40 @@ const validationItem = (error) => {
     : escapeHtml(message);
 };
 
+const imagePreview = (value) => {
+  let upload = pendingUploads.get(value);
+  while (upload) {
+    if (upload.preview) return upload.preview;
+    value = upload.previous;
+    upload = pendingUploads.get(value);
+  }
+  return value ? `/${value.replace(/^\.\//, "")}` : "";
+};
+
 const mediaField = (label, path) => {
   const value = valueAt(path) ?? "";
   const pending = pendingUploads.get(value);
-  const preview = pending?.preview || (value && !value.startsWith("__pending__") ? `/${value.replace(/^\.\//, "")}` : "");
-  const meta = pending
+  const preview = imagePreview(value);
+  const meta = pending?.blob
     ? `${pending.originalWidth} × ${pending.originalHeight} → ${pending.width} × ${pending.height} · ${formatBytes(pending.originalSize)} → ${formatBytes(pending.blob.size)}`
-    : "JPEG、PNG、WebP · 最长边 2000px · WebP 82%";
-  return `<div class="media-field"><div class="media-preview">${preview ? `<img src="${escapeHtml(preview)}" alt="" />` : t("暂无图片")}</div><div><label class="field"><span class="field-label">${escapeHtml(t(label))}</span>${pending ? `<input class="input" value="${escapeHtml(t("待保存："))}${escapeHtml(pending.name)}" disabled />` : `<input class="input" data-path="${escapeHtml(path)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(t("相对 public/ 的路径"))}" />`}</label><div class="drop-zone" tabindex="0" role="button" data-media-path="${escapeHtml(path)}"><strong>${t("拖拽图片到这里")}</strong><span>${t("或点击选择文件")}</span><span class="media-meta">${escapeHtml(t(meta))}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-file-path="${escapeHtml(path)}" hidden /></div>${pending ? `<button class="icon-button button--danger" type="button" data-action="cancel-upload" data-marker="${escapeHtml(value)}">${t("取消待上传")}</button>` : ""}</div></div>`;
+    : pending ? "imageProcessing" : "JPEG、PNG、WebP · 最长边 2000px · WebP 82%";
+  const control = pending
+    ? `<input class="input" value="${escapeHtml(t("待保存："))}${escapeHtml(pending.name)}" disabled />`
+    : `<input class="input" data-path="${escapeHtml(path)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(t("相对 public/ 的路径"))}" />`;
+  const cancel = pending
+    ? `<button class="icon-button button--danger" type="button" data-action="cancel-upload" data-target-path="${escapeHtml(path)}">${t("取消待上传")}</button>`
+    : "";
+  return `<div class="media-field" data-media-label="${escapeHtml(label)}" data-upload-marker="${pending ? escapeHtml(value) : ""}">
+    <div class="media-preview">${preview ? `<img src="${escapeHtml(preview)}" alt="" />` : t("暂无图片")}</div>
+    <div>
+      <label class="field"><span class="field-label">${escapeHtml(t(label))}</span>${control}</label>
+      <div class="drop-zone" tabindex="0" role="button" data-media-path="${escapeHtml(path)}">
+        <strong>${t("拖拽图片到这里")}</strong><span>${t("或点击选择文件")}</span>
+        <span class="media-meta">${escapeHtml(t(meta))}</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" data-file-path="${escapeHtml(path)}" hidden />
+      </div>${cancel}
+    </div>
+  </div>`;
 };
 
 const panel = (title, body, description = "") =>
@@ -161,9 +191,18 @@ const sectionSettings = (id) => {
   return panel("栏目设置", `${switchField("显示此栏目", `${path}.enabled`)}${localizedField("栏目标题", `${path}.title`)}`);
 };
 
+const motionSourceField = (path) => valueAt(`${path}.type`) === "video"
+  ? inputField("媒体路径", `${path}.src`, { hint: "静态图片可拖拽上传；GIF、SVG、MP4、WebM 请填写路径" })
+  : mediaField("媒体路径", `${path}.src`);
+
 const teaserEditor = (path) => {
   const motion = valueAt(`${path}.motion`);
-  return `${mediaField("封面图片", `${path}.poster`)}${localizedField("图片替代文本", `${path}.alt`)}<div class="sublist"><div class="list-heading"><h2>${t("动态媒体")}</h2>${motion ? `<button class="button button--danger" type="button" data-action="remove-motion" data-target-path="${escapeHtml(`${path}.motion`)}">${t("移除")}</button>` : `<button class="button" type="button" data-action="add-motion" data-target-path="${escapeHtml(`${path}.motion`)}" data-poster-path="${escapeHtml(`${path}.poster`)}">${t("添加")}</button>`}</div>${motion ? `<div class="field-grid">${selectField("类型", `${path}.motion.type`, [["image", "图片"], ["video", "视频"]])}${inputField("媒体路径", `${path}.motion.src`, { hint: "静态图片可拖拽上传；GIF、SVG、MP4、WebM 请填写路径" })}</div>${mediaField("上传静态图片", `${path}.motion.src`)}` : ""}</div>`;
+  const motionPath = `${path}.motion`;
+  const action = motion
+    ? `<button class="button button--danger" type="button" data-action="remove-motion" data-target-path="${escapeHtml(motionPath)}">${t("移除")}</button>`
+    : `<button class="button" type="button" data-action="add-motion" data-target-path="${escapeHtml(motionPath)}" data-poster-path="${escapeHtml(`${path}.poster`)}">${t("添加")}</button>`;
+  const fields = motion ? `${selectField("类型", `${motionPath}.type`, [["image", "图片"], ["video", "视频"]])}<div data-motion-source>${motionSourceField(motionPath)}</div>` : "";
+  return `${mediaField("封面图片", `${path}.poster`)}${localizedField("图片替代文本", `${path}.alt`)}<div class="sublist"><div class="list-heading"><h2>${t("动态媒体")}</h2>${action}</div>${fields}</div>`;
 };
 
 const templates = {
@@ -317,15 +356,21 @@ const renderResources = () => {
 
 const renderers = { basics: renderBasics, contact: renderContact, research: renderResearch, publications: renderPublications, authors: renderAuthorDirectory, education: renderEducation, projects: renderProjects, resources: renderResources };
 
+const validationMarkup = () => validationErrors.length
+  ? `<div class="validation-box" role="alert"><strong>${escapeHtml(t("无法保存，请检查："))}</strong><ul>${validationErrors.map((error) => `<li>${validationItem(error)}</li>`).join("")}</ul></div>`
+  : "";
+
+const refreshFeedback = () => {
+  updateToolbar();
+  const feedback = app.querySelector("[data-validation]");
+  if (feedback) feedback.innerHTML = validationMarkup();
+};
+
 const render = () => {
+  pruneUploads();
   const currentLabel = t(navigation.find(([id]) => id === activeView)[1]);
   const language = getLanguage();
-  const message = saving
-    ? t("正在保存…")
-    : typeof saveMessage === "string"
-      ? t(saveMessage)
-      : t(saveMessage.key, saveMessage.params);
-  app.innerHTML = `<div class="admin-shell"><aside class="admin-sidebar"><p class="admin-brand">${escapeHtml(t("本地内容管理"))}</p><nav class="admin-nav" aria-label="${escapeHtml(t("内容分区"))}">${navigation.map(([id, label]) => `<button class="nav-button" type="button" data-view="${id}"${id === activeView ? ' aria-current="page"' : ""}>${escapeHtml(t(label))}</button>`).join("")}</nav></aside><main class="admin-workspace"><header class="admin-toolbar"><div class="language-switcher" role="group" aria-label="${escapeHtml(t("language"))}"><span class="language-label">${escapeHtml(t("language"))}</span><button class="language-button" type="button" data-admin-language="en" aria-pressed="${language === "en"}">${escapeHtml(t("english"))}</button><button class="language-button" type="button" data-admin-language="zh" aria-pressed="${language === "zh"}">${escapeHtml(t("chinese"))}</button></div><span class="save-state" data-save-state data-dirty="${dirty}">${escapeHtml(message)}</span><button class="button" type="button" data-action="preview">${escapeHtml(t("预览"))}</button><button class="button button--primary" type="button" data-action="save"${saving || !dirty ? " disabled" : ""}>${escapeHtml(t("保存"))}</button></header><div class="editor"><div class="editor-heading"><h1>${escapeHtml(currentLabel)}</h1><p>${escapeHtml(t("修改会先保留在当前页面，点击保存后才写入本地文件。"))}</p></div>${validationErrors.length ? `<div class="validation-box" role="alert"><strong>${escapeHtml(t("无法保存，请检查："))}</strong><ul>${validationErrors.map((error) => `<li>${validationItem(error)}</li>`).join("")}</ul></div>` : ""}${renderers[activeView]()}</div></main></div>`;
+  app.innerHTML = `<div class="admin-shell"><aside class="admin-sidebar"><p class="admin-brand">${escapeHtml(t("本地内容管理"))}</p><nav class="admin-nav" aria-label="${escapeHtml(t("内容分区"))}">${navigation.map(([id, label]) => `<button class="nav-button" type="button" data-view="${id}"${id === activeView ? ' aria-current="page"' : ""}>${escapeHtml(t(label))}</button>`).join("")}</nav></aside><main class="admin-workspace"><header class="admin-toolbar"><div class="language-switcher" role="group" aria-label="${escapeHtml(t("language"))}"><span class="language-label">${escapeHtml(t("language"))}</span><button class="language-button" type="button" data-admin-language="en" aria-pressed="${language === "en"}">${escapeHtml(t("english"))}</button><button class="language-button" type="button" data-admin-language="zh" aria-pressed="${language === "zh"}">${escapeHtml(t("chinese"))}</button></div><span class="save-state" data-save-state data-dirty="${dirty}">${escapeHtml(toolbarMessage())}</span><button class="button" type="button" data-action="preview">${escapeHtml(t("预览"))}</button><button class="button button--primary" type="button" data-action="save"${saving || !dirty || processingImage() ? " disabled" : ""}>${escapeHtml(t("保存"))}</button></header><div class="editor"><div class="editor-heading"><h1>${escapeHtml(currentLabel)}</h1><p>${escapeHtml(t("修改会先保留在当前页面，点击保存后才写入本地文件。"))}</p></div><div data-validation>${validationMarkup()}</div>${renderers[activeView]()}</div></main></div>`;
 };
 
 const hasMarker = (value, marker) => {
@@ -335,13 +380,6 @@ const hasMarker = (value, marker) => {
 };
 
 const replaceMarker = (value, marker, replacement) => {
-  if (Array.isArray(value)) {
-    value.forEach((item, index) => {
-      if (item === marker) value[index] = replacement;
-      else if (item && typeof item === "object") replaceMarker(item, marker, replacement);
-    });
-    return;
-  }
   if (!value || typeof value !== "object") return;
   for (const [key, item] of Object.entries(value)) {
     if (item === marker) value[key] = replacement;
@@ -349,54 +387,110 @@ const replaceMarker = (value, marker, replacement) => {
   }
 };
 
+const replaceDraftMarker = (marker, replacement) => {
+  replaceMarker(content, marker, replacement);
+  for (const upload of pendingUploads.values()) {
+    if (upload.previous === marker) upload.previous = replacement;
+  }
+};
+
+const pruneUploads = () => {
+  if (!pendingUploads.size) return;
+  const used = new Set();
+  const visit = (value) => {
+    if (value && typeof value === "object") {
+      Object.values(value).forEach(visit);
+      return;
+    }
+    while (pendingUploads.has(value) && !used.has(value)) {
+      used.add(value);
+      value = pendingUploads.get(value).previous;
+    }
+  };
+  visit(content);
+  for (const [marker, upload] of pendingUploads) {
+    if (used.has(marker)) continue;
+    if (upload.preview) URL.revokeObjectURL(upload.preview);
+    pendingUploads.delete(marker);
+  }
+};
+
+const refreshMediaFields = (markers) => {
+  if (!markers.size) return;
+  app.querySelectorAll("[data-media-label]").forEach((field) => {
+    const path = field.querySelector("[data-media-path]").dataset.mediaPath;
+    const value = valueAt(path);
+    const shownPreview = field.querySelector(".media-preview img")?.getAttribute("src") || "";
+    const changedFallback = pendingUploads.has(value) && imagePreview(value) !== shownPreview;
+    if (!markers.has(field.dataset.uploadMarker) && !markers.has(value) && !changedFallback) return;
+    const active = document.activeElement;
+    const hadFocus = field.contains(active);
+    const next = document.createRange().createContextualFragment(mediaField(field.dataset.mediaLabel, path)).firstElementChild;
+    field.replaceWith(next);
+    if (hadFocus) {
+      const cancel = active.matches("[data-action='cancel-upload']") && next.querySelector("[data-action='cancel-upload']");
+      (cancel || next.querySelector("[data-media-path]")).focus({ preventScroll: true });
+    }
+  });
+};
+
+const updateDirtyFromContent = () => {
+  dirty = JSON.stringify(content) !== savedContent;
+  saveMessage = dirty ? "有未保存的更改" : "已保存";
+};
+
 const save = async () => {
-  if (saving || !dirty) return;
+  if (saving || !dirty || processingImage()) return;
   saving = true;
   validationErrors = [];
-  updateToolbar();
+  syncResourceSection();
+  const submittedDraft = JSON.stringify(content);
+  const snapshot = JSON.parse(submittedDraft);
+  const uploads = [...pendingUploads].filter(([marker]) => hasMarker(snapshot, marker));
+  for (const [, upload] of uploads) upload.saving = true;
+  refreshFeedback();
   try {
-    for (const [marker, upload] of pendingUploads) {
-      if (!hasMarker(content, marker)) {
-        URL.revokeObjectURL(upload.preview);
-        pendingUploads.delete(marker);
-        continue;
+    for (const [marker, upload] of uploads) {
+      if (!upload.path) {
+        const response = await fetch(`/__admin/assets?name=${encodeURIComponent(upload.name)}`, {
+          method: "POST",
+          headers: { "Content-Type": "image/webp" },
+          body: upload.blob,
+        });
+        const result = await response.json();
+        if (!response.ok) throw adminError(result.error || "imageUploadFailed");
+        upload.path = result.path;
       }
-      const response = await fetch(`/__admin/assets?name=${encodeURIComponent(upload.name)}`, {
-        method: "POST",
-        headers: { "Content-Type": "image/webp" },
-        body: upload.blob,
-      });
-      const result = await response.json();
-      if (!response.ok) throw adminError(result.error || "imageUploadFailed");
-      replaceMarker(content, marker, result.path);
-      URL.revokeObjectURL(upload.preview);
-      pendingUploads.delete(marker);
+      replaceMarker(snapshot, marker, upload.path);
     }
-    syncResourceSection();
     const response = await fetch("/__admin/content", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify({ content: snapshot }),
     });
     const result = await response.json();
     if (!response.ok) {
-      validationErrors = result.errors || [];
+      if (JSON.stringify(content) === submittedDraft) validationErrors = result.errors || [];
       throw adminError(result.error || "saveFailed");
     }
-    dirty = false;
-    saveMessage = "已保存";
+    for (const [marker, upload] of uploads) replaceDraftMarker(marker, upload.path);
+    savedContent = JSON.stringify(snapshot);
+    updateDirtyFromContent();
+    refreshMediaFields(new Set(uploads.map(([marker]) => marker)));
   } catch (error) {
     saveMessage = { key: error.code || "saveFailed", params: error.params };
     if (!validationErrors.length) {
       validationErrors = [{ code: error.code || "saveFailed", params: error.params }];
     }
   } finally {
+    for (const [, upload] of uploads) upload.saving = false;
     saving = false;
-    render();
+    pruneUploads();
+    refreshFeedback();
   }
 };
 
-const compressImage = async (file, path) => {
+const compressImage = async (file) => {
   if (!acceptedImages.has(file.type)) throw adminError("imageType");
   if (file.size > maxImageSize) throw adminError("imageSize");
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -408,34 +502,46 @@ const compressImage = async (file, path) => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext("2d");
-  context.drawImage(bitmap, 0, 0, width, height);
-  bitmap.close();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
-  if (!blob) throw adminError("webpCreate");
-  const current = valueAt(path);
-  const previousUpload = pendingUploads.get(current);
-  const previous = previousUpload?.previous ?? current;
-  if (previousUpload) {
-    URL.revokeObjectURL(previousUpload.preview);
-    pendingUploads.delete(current);
+  try {
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+  } finally {
+    bitmap.close();
   }
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+  if (blob?.type !== "image/webp") throw adminError("webpCreate");
+  return { blob, width, height, originalWidth, originalHeight, originalSize: file.size };
+};
+
+const selectImage = async (file, path) => {
   const marker = `__pending__:${crypto.randomUUID()}`;
-  pendingUploads.set(marker, {
-    blob,
-    height,
-    name: file.name,
-    originalHeight,
-    originalSize: file.size,
-    originalWidth,
-    preview: URL.createObjectURL(blob),
-    previous,
-    width,
-  });
+  const upload = { name: file.name, previous: valueAt(path) ?? "" };
+  pendingUploads.set(marker, upload);
   setAt(path, marker);
   validationErrors = [];
-  markDirty("图片已压缩，等待保存");
-  render();
+  markDirty();
+  refreshMediaFields(new Set([marker]));
+  refreshFeedback();
+  try {
+    const image = await compressImage(file);
+    if (!pendingUploads.has(marker)) return;
+    Object.assign(upload, image, { preview: URL.createObjectURL(image.blob) });
+    let previous = pendingUploads.get(upload.previous);
+    while (previous && !previous.saving) {
+      upload.previous = previous.previous;
+      previous = pendingUploads.get(upload.previous);
+    }
+    if (hasMarker(content, marker)) saveMessage = "图片已压缩，等待保存";
+  } catch (error) {
+    if (!pendingUploads.has(marker)) return;
+    const visible = hasMarker(content, marker);
+    replaceDraftMarker(marker, upload.previous);
+    updateDirtyFromContent();
+    if (visible) validationErrors = [{ code: typeof error.code === "string" ? error.code : "webpCreate", params: error.params }];
+  } finally {
+    pruneUploads();
+    refreshMediaFields(new Set([marker]));
+    refreshFeedback();
+  }
 };
 
 const moveItem = (path, from, to) => {
@@ -465,6 +571,16 @@ app.addEventListener("input", (event) => {
       ? control.value.split("\n").map((item) => item.trim()).filter(Boolean)
       : control.value;
   setAt(control.dataset.path, value);
+  if (pendingUploads.has(previousValue)) pruneUploads();
+  if (control.dataset.path.endsWith(".motion.type")) {
+    const path = control.dataset.path.slice(0, -".type".length);
+    const motion = valueAt(path);
+    if (value === "video") {
+      while (pendingUploads.has(motion.src)) motion.src = pendingUploads.get(motion.src).previous;
+      pruneUploads();
+    }
+    control.closest(".sublist").querySelector("[data-motion-source]").innerHTML = motionSourceField(path);
+  }
   if (/^authors\.\d+\.id$/.test(control.dataset.path)) {
     updateAuthorReferences(previousValue, value);
   }
@@ -476,17 +592,17 @@ app.addEventListener("input", (event) => {
       editor.outerHTML = publicationBodyEditor(valueAt(path), path);
     }
   }
-  validationErrors = [];
+  if (validationErrors.length) {
+    validationErrors = [];
+    refreshFeedback();
+  }
   markDirty();
 });
 
 app.addEventListener("change", (event) => {
   const fileInput = event.target.closest("[data-file-path]");
   if (!fileInput?.files?.[0]) return;
-  compressImage(fileInput.files[0], fileInput.dataset.filePath).catch((error) => {
-    validationErrors = [{ code: error.code || "saveFailed", params: error.params }];
-    render();
-  });
+  selectImage(fileInput.files[0], fileInput.dataset.filePath);
 });
 
 app.addEventListener("click", (event) => {
@@ -516,7 +632,7 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "preview") {
-    if (dirty && !confirm(t("previewConfirm"))) return;
+    if ((dirty || saving) && !confirm(t("previewConfirm"))) return;
     window.open(button.dataset.previewPath || "/", "_blank", "noopener");
     return;
   }
@@ -535,12 +651,15 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "cancel-upload") {
-    const upload = pendingUploads.get(button.dataset.marker);
-    replaceMarker(content, button.dataset.marker, upload.previous);
-    URL.revokeObjectURL(upload.preview);
-    pendingUploads.delete(button.dataset.marker);
-    markDirty();
-    render();
+    const path = button.dataset.targetPath;
+    const marker = valueAt(path);
+    const upload = pendingUploads.get(marker);
+    if (!upload) return;
+    setAt(path, upload.previous);
+    pruneUploads();
+    updateDirtyFromContent();
+    refreshMediaFields(new Set([marker]));
+    refreshFeedback();
     return;
   }
   if (action === "add-motion") {
@@ -571,6 +690,16 @@ app.addEventListener("click", (event) => {
   if (action === "duplicate") {
     const copy = structuredClone(items[index]);
     if (copy.id) copy.id = newId(copy.id.split("-")[0] || "item");
+    if (listPath === `${sectionPath("publications")}.items`) {
+      const slug = publicationPageSlug(copy.titleUrl);
+      if (slug) {
+        copy.titleUrl = "";
+        delete copy.bodyMarkdownPath;
+        for (const link of copy.links) {
+          if (link.id === "project" && publicationPageSlug(link.href) === slug) link.href = "";
+        }
+      }
+    }
     items.splice(index + 1, 0, copy);
     if (listPath === "resourcePage.views") syncResourceSection();
     markDirty();
@@ -652,10 +781,7 @@ app.addEventListener("drop", (event) => {
   if (zone && event.dataTransfer.files[0]) {
     event.preventDefault();
     delete zone.dataset.over;
-    compressImage(event.dataTransfer.files[0], zone.dataset.mediaPath).catch((error) => {
-      validationErrors = [{ code: error.code || "saveFailed", params: error.params }];
-      render();
-    });
+    selectImage(event.dataTransfer.files[0], zone.dataset.mediaPath);
     return;
   }
   const card = draggedItem ? matchingCard(event.target, draggedItem.path) : undefined;
@@ -675,7 +801,7 @@ app.addEventListener("dragend", () => {
 });
 
 window.addEventListener("beforeunload", (event) => {
-  if (!dirty) return;
+  if (!dirty && !saving) return;
   event.preventDefault();
   event.returnValue = "";
 });
@@ -685,6 +811,7 @@ fetch("/__admin/content")
     const result = await response.json();
     if (!response.ok) throw adminError(result.error || "localAdminRequestFailed");
     content = result.content;
+    savedContent = JSON.stringify(content);
     render();
   })
   .catch((error) => {

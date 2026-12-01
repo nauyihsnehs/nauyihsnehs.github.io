@@ -121,16 +121,12 @@ export const installPaperReferences = (parser, markdownError) => {
       token.children = rewriteText(state, token.children, citations, (match) => {
         const numbers = citationNumbers(match[0], references);
         if (!numbers) return null;
-        const opening = new state.Token("paper_citation_open", "button", 1);
-        opening.attrSet("type", "button");
+        const opening = new state.Token("link_open", "a", 1);
+        opening.attrSet("href", `#reference-${numbers[0].toLowerCase()}`);
         opening.attrSet("class", "paper-citation");
         opening.attrSet("data-paper-citation", numbers.join(","));
-        opening.attrSet("aria-label", `Show references ${match[0]}`);
-        opening.attrSet("aria-haspopup", "dialog");
-        opening.attrSet("aria-controls", "paper-reference-popover");
-        opening.attrSet("aria-expanded", "false");
-        opening.attrSet("disabled", "");
-        return [opening, textToken(state, match[0]), new state.Token("paper_citation_close", "button", -1)];
+        opening.attrSet("aria-label", `References ${match[0]}`);
+        return [opening, textToken(state, match[0]), new state.Token("link_close", "a", -1)];
       }, captionLabel);
     }
   });

@@ -2,7 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import path from "node:path";
 
 import { renderMarkdown } from "../src/markdown.js";
-import { publicationPageSlug } from "../src/publication-pages.js";
+import { publicationPageSlug, publicationPageSlugs } from "../src/publication-pages.js";
 import { readMarkdownImage, readPublicationMarkdown } from "./publication-markdown.js";
 
 export const validateContent = (content, publicRoot) => {
@@ -24,6 +24,16 @@ const isObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 if (!isObject(content)) return [{ field: "content", code: "object", params: {} }];
+for (const key of ["site", "profile", "display", "ui", "resourcePage"]) {
+  if (!isObject(content[key])) fail(key, "object");
+}
+if (isObject(content.profile) && !isObject(content.profile.portrait)) {
+  fail("profile.portrait", "object");
+}
+for (const key of ["authors", "sections"]) {
+  if (!Array.isArray(content[key])) fail(key, "array");
+}
+if (errors.length) return errors;
 
 const rejectLanguageFields = (value, field = "") => {
   if (Array.isArray(value)) {
@@ -128,7 +138,7 @@ const list = (value, field, validate) => {
       return;
     }
     identifier(item.id, `${itemField}.id`);
-    if (ids.has(item.id)) fail(`${itemField}.id`, "duplicateId", { id: item.id });
+    if (typeof item.id === "string" && ids.has(item.id)) fail(`${itemField}.id`, "duplicateId", { id: item.id });
     ids.add(item.id);
     validate(item, itemField);
   });
@@ -180,7 +190,7 @@ const href = (value, field) => {
     fail(field, "noSchemeRelative");
     return;
   }
-  const relative = value.replace(/^\.\//, "");
+  const relative = value.replace(/^(?:\.\/|\/)/, "");
   const publicAbsolute = path.resolve(publicRoot, relative);
   const sourceAbsolute = path.resolve(path.dirname(publicRoot), relative);
   const isIndexPage = (candidate) =>
@@ -228,15 +238,13 @@ const linkList = (value, field) =>
     href(item.href, `${itemField}.href`);
   });
 
+const authorIds = new Set();
 const validateAuthors = (value, field) =>
   list(value, field, (author, authorField) => {
+    if (typeof author.id === "string") authorIds.add(author.id);
     requiredString(author.name, `${authorField}.name`);
     href(author.href, `${authorField}.href`);
   });
-
-const authorIds = new Set(
-  (Array.isArray(content.authors) ? content.authors : []).map(({ id }) => id),
-);
 
 const teaser = (value, field) => {
   if (!isObject(value)) {
@@ -245,13 +253,14 @@ const teaser = (value, field) => {
   }
   asset(value.poster, `${field}.poster`);
   requiredString(value.alt, `${field}.alt`);
-  if (!value.motion) return;
+  if (value.motion == null) return;
   if (!isObject(value.motion)) {
     fail(`${field}.motion`, "object");
     return;
   }
   if (!["image", "video"].includes(value.motion.type)) {
     fail(`${field}.motion.type`, "motionType");
+    return;
   }
   if (!requiredString(value.motion.src, `${field}.motion.src`)) return;
   asset(value.motion.src, `${field}.motion.src`);
@@ -265,8 +274,7 @@ const teaser = (value, field) => {
 const validateContact = (section, field) => {
   list(section.emails, `${field}.emails`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
-    requiredString(item.type, `${itemField}.type`);
-    if (!content.ui[`${item.type}Email`]) {
+    if (requiredString(item.type, `${itemField}.type`) && !content.ui[`${item.type}Email`]) {
       fail(`${itemField}.type`, "missingUiLabel", { key: `${item.type}Email` });
     }
     email(item.address, `${itemField}.address`);
@@ -314,19 +322,25 @@ const validateResearch = (section, field) => {
   });
 };
 
-const validatePublications = (section, field) =>
+const validatePublications = (section, field) => {
+  const assignedPages = new Set();
   list(section.items, `${field}.items`, (item, itemField) => {
     enabled(item.enabled, `${itemField}.enabled`);
-    if (!requiredString(item.year, `${itemField}.year`)) return;
-    if (!/^(?:\d{4}|20X[X-Y])$/.test(item.year)) {
+    if (requiredString(item.year, `${itemField}.year`) && !/^(?:\d{4}|20X[X-Y])$/.test(item.year)) {
       fail(`${itemField}.year`, "yearFormat");
     }
     requiredString(item.venueShort, `${itemField}.venueShort`);
     requiredString(item.title, `${itemField}.title`);
     href(item.titleUrl, `${itemField}.titleUrl`);
+    const slug = publicationPageSlug(item.titleUrl);
+    if (slug) {
+      if (assignedPages.has(slug)) fail(`${itemField}.titleUrl`, "duplicatePublicationPage", { slug });
+      assignedPages.add(slug);
+    }
     const authorIdsInPublication = new Set();
     list(item.authors, `${itemField}.authors`, (author, authorField) => {
       identifier(author.authorId, `${authorField}.authorId`);
+      if (typeof author.authorId !== "string") return;
       if (!authorIds.has(author.authorId)) {
         fail(`${authorField}.authorId`, "unknownAuthor", { id: author.authorId });
       }
@@ -344,6 +358,12 @@ const validatePublications = (section, field) =>
     teaser(item.teaser, `${itemField}.teaser`);
     publicationMarkdown(item, itemField);
   });
+  if (Array.isArray(section.items)) {
+    for (const slug of publicationPageSlugs) {
+      if (!assignedPages.has(slug)) fail(`${field}.items`, "missingPublicationPage", { slug });
+    }
+  }
+};
 
 const validateEducation = (section, field) =>
   list(section.items, `${field}.items`, (item, itemField) => {
@@ -378,10 +398,6 @@ const validateResources = (section, field) =>
   });
 
 const validateResourcePage = (value, field) => {
-  if (!isObject(value)) {
-    fail(field, "object");
-    return;
-  }
   requiredString(value.title, `${field}.title`);
   requiredString(value.metaTitle, `${field}.metaTitle`);
   requiredString(value.description, `${field}.description`);
@@ -440,7 +456,9 @@ const validateChoiceList = (values, field, supported) => {
   const unique = new Set(values);
   if (unique.size !== values.length) fail(field, "duplicateAsset");
   values.forEach((value, index) => {
-    if (!supported.has(value)) fail(`${field}[${index}]`, "unsupportedChoice", { value });
+    if (requiredString(value, `${field}[${index}]`) && !supported.has(value)) {
+      fail(`${field}[${index}]`, "unsupportedChoice", { value });
+    }
   });
 };
 
@@ -485,39 +503,35 @@ const requiredUi = [
   "resourceEntries",
   "resourcePlaceholder",
   "openResource",
-  ...(Array.isArray(content.display.modes) ? content.display.modes : []),
+  ...supportedModes,
 ];
 new Set(requiredUi).forEach((key) => requiredString(content.ui[key], `ui.${key}`));
 
+const configuredSections = new Set();
 list(content.sections, "sections", (section, field) => {
   enabled(section.enabled, `${field}.enabled`);
   requiredString(section.title, `${field}.title`);
+  if (typeof section.id !== "string") return;
   if (!supportedSections.has(section.id)) {
     fail(`${field}.id`, "unsupportedSection", { id: section.id });
     return;
   }
+  configuredSections.add(section.id);
   sectionValidators[section.id](section, field);
 });
 
-const resourceSection = content.sections?.find(({ id }) => id === "resources");
-const resourceIds = resourceSection?.items?.map(({ id }) => id) ?? [];
-const viewIds = content.resourcePage?.views?.map(({ id }) => id) ?? [];
-if (resourceIds.join("|") !== viewIds.join("|")) {
-  fail(
-    "resourcePage.views",
-    "resourceIds",
-  );
-}
-resourceSection?.items?.forEach((item, index) => {
-  if (item.enabled !== content.resourcePage?.views?.[index]?.enabled) {
-    fail(
-      `resourcePage.views[${index}].enabled`,
-      "resourceEnabled",
-    );
+const resources = content.sections.find((section) => section?.id === "resources")?.items;
+const views = content.resourcePage.views;
+if (Array.isArray(resources) && Array.isArray(views) && resources.every(isObject) && views.every(isObject)) {
+  if (resources.length !== views.length || resources.some((item, index) => item.id !== views[index].id)) {
+    fail("resourcePage.views", "resourceIds");
+  } else {
+    resources.forEach((item, index) => {
+      if (item.enabled !== views[index].enabled) fail(`resourcePage.views[${index}].enabled`, "resourceEnabled");
+    });
   }
-});
+}
 
-const configuredSections = new Set(content.sections?.map(({ id }) => id));
 supportedSections.forEach((id) => {
   if (!configuredSections.has(id)) fail("sections", "missingSection", { id });
 });

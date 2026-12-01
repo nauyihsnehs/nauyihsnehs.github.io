@@ -3,7 +3,7 @@ import { relative, resolve } from "node:path";
 import { defineConfig } from "vite";
 
 import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
-import { loadPublicationBodies, readMarkdownImage } from "./scripts/publication-markdown.js";
+import { readMarkdownImage, readPublicationMarkdown } from "./scripts/publication-markdown.js";
 import { publicationPageSlugs } from "./src/publication-pages.js";
 import {
   renderAppearance,
@@ -66,13 +66,11 @@ export default defineConfig({
             : paper
               ? paper[0]
               : "<!-- site -->";
-          const publicationBodies = paper
-            ? loadPublicationBodies(content, import.meta.dirname)
-            : new Map();
           const site = resources
             ? renderResourcesPage(content, buildTime)
             : paper
-              ? renderPublicationPage(content, buildTime, paper[1], publicationBodies, {
+              ? renderPublicationPage(content, buildTime, paper[1], {
+                readBody: (value) => readPublicationMarkdown(value, import.meta.dirname),
                 onImage: (value) => readMarkdownImage(value, resolve(import.meta.dirname, "public")),
               })
               : renderSite(content, buildTime);

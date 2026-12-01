@@ -55,11 +55,13 @@ const linkIconPath = (id, venue = "") => {
       : "";
 };
 
+// Inline mask-image URLs resolve against the page, including after Vite rebases them.
+const maskIcon = (className, path) =>
+  `<span class="${className}" aria-hidden="true" style="mask-image:url('/${escape(path.replaceAll("'", "%27"))}')"></span>`;
+
 const linkIcon = (id, venue = "") => {
   const path = linkIconPath(id, venue);
-  return path
-    ? `<span class="link-icon" aria-hidden="true" style="--link-icon:url('/${escape(path)}')"></span>`
-    : "";
+  return path ? maskIcon("link-icon", path) : "";
 };
 
 const linkLabel = (item, venue = "") =>
@@ -115,7 +117,7 @@ const createPage = (content, buildTime, metadata) => {
   const render = (main, className = "", floatingControls = "") => {
     const body = `
       <a class="skip-link" id="skip-link" href="#main" ${attribute(content.ui.skip, "aria-label")}>${escape(content.ui.skip)}</a>
-      <div class="floating-tools">${floatingControls}${modeToggle}<a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a></div>
+      <div class="floating-tools"><a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a>${floatingControls}${modeToggle}</div>
       <main id="main" class="page-shell${className ? ` ${className}` : ""}">
         ${main}
         <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${escape(buildTime)}">${escape(formatBuildTime(buildTime))}</time></span></footer>
@@ -154,8 +156,7 @@ export const renderSite = (content, buildTime) => {
     content.site,
   );
   const asset = (path) => escape(path);
-  const contactIcon = (icon) =>
-    `<span class="contact-icon" aria-hidden="true" style="--contact-icon:url('/${asset(icon)}')"></span>`;
+  const contactIcon = (icon) => maskIcon("contact-icon", icon);
   const externalIcon = ({ platform, label, href, icon }) =>
     href
       ? `<a class="profile-icon-link" data-platform="${platform}" href="${escape(href)}" target="_blank" rel="noreferrer" aria-label="${escape(label)}" title="${escape(label)}">${contactIcon(icon)}</a>`
@@ -171,19 +172,16 @@ export const renderSite = (content, buildTime) => {
     </template>`;
   const socialIcon = (item) =>
     item.qr
-      ? `<span class="contact-icon-anchor" data-contact-anchor="${item.platform}"><button class="profile-icon-link" type="button" data-platform="${item.platform}" data-qr-contact="${item.platform}" aria-label="${escape(item.label)}" title="${escape(item.label)}" aria-haspopup="dialog" aria-controls="contact-popover-${item.platform}" aria-expanded="false">${contactIcon(item.icon)}</button>${popover(item)}</span>`
+      ? `<span class="contact-icon-anchor" data-contact-anchor="${item.platform}"><button class="profile-icon-link" type="button" data-platform="${item.platform}" data-qr-contact="${item.platform}" aria-label="${escape(item.label)}" title="${escape(item.label)}" aria-haspopup="dialog" aria-expanded="false" disabled>${contactIcon(item.icon)}</button>${popover(item)}</span>`
       : externalIcon(item);
-  const motion = (teaser) => {
-    if (!teaser.motion?.src) return "";
-    return teaser.motion.type === "video"
-      ? `<video class="media-alternate" data-motion-video data-src="./${asset(teaser.motion.src)}" muted loop playsinline preload="none" aria-hidden="true"></video>`
-      : `<img class="media-alternate" data-motion-image data-src="./${asset(teaser.motion.src)}" alt="" aria-hidden="true"/>`;
-  };
+  const motion = ({ type, src }) => type === "video"
+    ? `<video class="media-alternate" data-motion-video data-src="./${asset(src)}" muted loop playsinline preload="none" aria-hidden="true"></video>`
+    : `<img class="media-alternate" data-motion-image data-src="./${asset(src)}" alt="" aria-hidden="true"/>`;
   const teaser = (item, label) => {
-    const controls = item.motion?.src
-      ? ` data-swap-media role="button" tabindex="0" ${attribute(label, "aria-label")} aria-pressed="false"`
-      : "";
-    return `<div class="teaser-media${controls ? " swap-media" : ""}"${controls}><img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>${motion(item)}</div>`;
+    const poster = `<img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>`;
+    return item.motion?.src
+      ? `<button type="button" class="teaser-media swap-media" data-swap-media ${attribute(label, "aria-label")} aria-pressed="false" disabled>${poster}${motion(item.motion)}</button>`
+      : `<div class="teaser-media">${poster}</div>`;
   };
   const date = (value) => {
     if (value === "TBD") return '<span class="education-date">TBD</span>';
@@ -231,22 +229,26 @@ export const renderSite = (content, buildTime) => {
         .join("")}</div>`,
   };
 
-  const sections = enabled(content.sections)
-    .map((section) => `<section class="content-section${section.id === "contact" ? " contact-section" : section.id === "research" ? " research-section" : section.id === "resources" ? " resources-section" : ""}" aria-labelledby="${section.id}-title"><h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>${sectionRenderers[section.id](section)}</section>`)
-    .join("");
+  const renderSection = (section) =>
+    `<section class="content-section${section.id === "contact" ? " contact-section" : section.id === "research" ? " research-section" : section.id === "resources" ? " resources-section" : ""}" aria-labelledby="${section.id}-title"><h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>${sectionRenderers[section.id](section)}</section>`;
+  const sections = enabled(content.sections);
+  const firstContact = sections[0]?.id === "contact" ? sections.shift() : null;
   const portraitSources = content.profile.portrait.sources.map(
     (source) => `./${source}`,
   );
-  const main = `
+  const portraitImage = `<img class="media-primary" data-portrait-image src="${escape(portraitSources[0])}" ${attribute(content.profile.portrait.alt, "alt")} width="480" height="640" decoding="async" fetchpriority="high"/>`;
+  const profile = `
       <header class="profile-header">
-        <div class="swap-media portrait-media" data-portrait-carousel data-portrait-index="0" data-portrait-sources="${escape(JSON.stringify(portraitSources))}" role="button" tabindex="0" ${attribute(content.ui.cyclePortrait, "aria-label")}><img class="media-primary" data-portrait-image src="./${asset(content.profile.portrait.sources[0])}" ${attribute(content.profile.portrait.alt, "alt")} width="480" height="640" decoding="async" fetchpriority="high"/></div>
+        <button type="button" class="swap-media portrait-media" data-portrait-carousel data-portrait-index="0" data-portrait-sources="${escape(JSON.stringify(portraitSources))}" ${attribute(content.ui.cyclePortrait, "aria-label")} disabled>${portraitImage}</button>
         <div class="profile-copy"><h1>${text(content.profile.name)}</h1>${text(content.profile.role, "p", ' class="profile-role"')}${richText(content.profile.introduction, "profile-introduction")}</div>
-      </header>
-      ${sections}`;
-  return render(main);
+      </header>`;
+  const overview = firstContact
+    ? `<div class="profile-overview">${profile}${renderSection(firstContact)}</div>`
+    : profile;
+  return render(overview + sections.map(renderSection).join(""));
 };
 
-export const renderPublicationPage = (content, buildTime, slug, publicationBodies = new Map(), { onImage } = {}) => {
+export const renderPublicationPage = (content, buildTime, slug, { readBody, onImage } = {}) => {
   const publications = content.sections.find(({ id }) => id === "publications");
   const item = publications?.items.find(
     (publication) => publicationPageSlug(publication.titleUrl) === slug,
@@ -263,7 +265,7 @@ export const renderPublicationPage = (content, buildTime, slug, publicationBodie
     metadata,
   );
   const pageLinks = item.links.filter(({ href }) => href !== item.titleUrl);
-  const body = publicationBodies.get(item.id) || "";
+  const body = readBody?.(item.bodyMarkdownPath) ?? "";
   const headings = [];
   let bodyHtml = "";
   if (body.trim()) {
@@ -307,7 +309,7 @@ export const renderResourcesPage = (content, buildTime) => {
   const views = enabled(content.resourcePage.views);
   const entry = (item) => {
     const link = item.href
-      ? `<a class="resource-entry-link" href="${escape(publicHref(item.href))}"${linkAttributes(item.href)}>${text(content.ui.openResource)}${icons.arrow}</a>`
+      ? `<a class="resource-entry-link" href="${escape(publicHref(item.href))}"${linkAttributes(item.href)} ${attribute(`${content.ui.openResource}: ${item.title}`, "aria-label")}>${text(content.ui.openResource)}${icons.arrow}</a>`
       : `<span class="resource-entry-link resource-entry-link--empty" data-empty-link title="${escape(content.ui.replaceLink)}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
     return `<article class="resource-entry${item.href ? "" : " resource-entry--placeholder"}">${text(item.title, "h3")}${richText(item.description)}${link}</article>`;
   };

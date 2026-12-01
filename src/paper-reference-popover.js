@@ -1,43 +1,62 @@
-export const setupPaperReferences = (app) => {
-  const citations = [...app.querySelectorAll("[data-paper-citation]")];
-  const crossrefs = app.querySelectorAll("[data-paper-crossref]");
-  if (!citations.length && !crossrefs.length) return;
-  const references = new Map([...app.querySelectorAll("[data-paper-reference]")].map(
-    (entry) => [entry.dataset.paperReference, entry],
-  ));
-  citations.forEach((button) => {
-    button.disabled = !button.dataset.paperCitation.split(",").every((number) => references.has(number));
+import "./app.js";
+import { positionPopover } from "./popover-position.js";
+
+const app = document.querySelector("#app");
+const isPlainClick = (event) => !event.defaultPrevented && event.button === 0 &&
+  !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
+const focusFragment = (link) => {
+  const target = document.getElementById(link.hash.slice(1));
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+};
+
+const contents = app.querySelector("[data-paper-contents]");
+if (contents) {
+  contents.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || !isPlainClick(event)) return;
+    contents.open = false;
+    focusFragment(link);
   });
+  document.addEventListener("click", (event) => {
+    if (contents.open && !contents.contains(event.target)) contents.open = false;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!contents.open || event.key !== "Escape") return;
+    event.preventDefault();
+    contents.open = false;
+    contents.querySelector("summary").focus({ preventScroll: true });
+  });
+}
+
+const setupReferences = () => {
   let trigger;
   let popover;
-
+  let listeners;
   const close = (restoreFocus = false) => {
     if (!popover) return;
+    listeners.abort();
     popover.remove();
-    popover = null;
+    trigger.removeAttribute("aria-controls");
     trigger.setAttribute("aria-expanded", "false");
     if (restoreFocus) trigger.focus({ preventScroll: true });
     trigger = null;
+    popover = null;
   };
-
-  const toggle = (button) => {
-    const alreadyOpen = trigger === button;
-    close();
-    if (alreadyOpen) return;
-    const entries = button.dataset.paperCitation.split(",").map((number) => references.get(number));
-    if (entries.some((entry) => !entry)) return;
-    trigger = button;
+  const show = (link, entries) => {
+    trigger = link;
     popover = document.createElement("div");
     popover.id = "paper-reference-popover";
     popover.className = "paper-reference-popover";
     popover.setAttribute("role", "dialog");
-    popover.setAttribute("aria-modal", "false");
     popover.setAttribute("aria-labelledby", "paper-reference-popover-title");
     const header = document.createElement("div");
     header.className = "paper-reference-popover-header";
     const title = document.createElement("strong");
     title.id = "paper-reference-popover-title";
-    title.textContent = `References ${button.textContent}`;
+    title.textContent = `References ${link.textContent}`;
     const dismiss = document.createElement("button");
     dismiss.type = "button";
     dismiss.className = "contact-popover-close";
@@ -56,50 +75,62 @@ export const setupPaperReferences = (app) => {
     }
     popover.append(header, body);
     document.body.append(popover);
-    const anchor = button.getBoundingClientRect();
-    const panel = popover.getBoundingClientRect();
-    const edge = 12;
-    const gap = 8;
-    const below = innerHeight - anchor.bottom - gap - edge;
-    const above = anchor.top - gap - edge;
-    const top = panel.height <= below || below >= above
-      ? anchor.bottom + gap
-      : anchor.top - panel.height - gap;
-    popover.style.left = `${Math.max(edge, Math.min(anchor.left + (anchor.width - panel.width) / 2, innerWidth - panel.width - edge))}px`;
-    popover.style.top = `${Math.max(edge, Math.min(top, innerHeight - panel.height - edge))}px`;
-    button.setAttribute("aria-expanded", "true");
+    positionPopover(link, popover);
+    const initialAnchor = link.getBoundingClientRect();
+    link.setAttribute("aria-haspopup", "dialog");
+    link.setAttribute("aria-controls", popover.id);
+    link.setAttribute("aria-expanded", "true");
     dismiss.focus({ preventScroll: true });
+    listeners = new AbortController();
+    const { signal } = listeners;
+    document.addEventListener("click", (event) => {
+      if (!popover.contains(event.target) && !link.contains(event.target)) close(popover.contains(document.activeElement));
+    }, { signal });
+    popover.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(true);
+      } else if (event.key === "Tab") {
+        const controls = popover.querySelectorAll("button, a[href]");
+        const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+        if (event.target === boundary) {
+          event.preventDefault();
+          close(true);
+        }
+      }
+    });
+    document.addEventListener("focusin", (event) => {
+      if (!popover.contains(event.target) && event.target !== link) close();
+    }, { signal });
+    document.addEventListener("scroll", (event) => {
+      if (popover.contains(event.target)) return;
+      const anchor = link.getBoundingClientRect();
+      if (anchor.top !== initialAnchor.top || anchor.left !== initialAnchor.left) {
+        close(popover.contains(document.activeElement));
+      }
+    }, { capture: true, passive: true, signal });
+    window.addEventListener("resize", () => close(popover.contains(document.activeElement)), { signal });
   };
 
+  app.addEventListener("focusin", (event) => {
+    const link = event.target.closest("[data-paper-citation]");
+    if (link) link.setAttribute("aria-haspopup", "dialog");
+  });
   app.addEventListener("click", (event) => {
-    if (event.defaultPrevented) return;
+    if (!isPlainClick(event)) return;
     const citation = event.target.closest("[data-paper-citation]");
-    if (citation && !citation.disabled) {
-      toggle(citation);
+    if (citation) {
+      const entries = citation.dataset.paperCitation.split(",")
+        .map((number) => document.getElementById(`reference-${number.toLowerCase()}`));
+      if (entries.some((entry) => !entry)) return;
+      event.preventDefault();
+      const alreadyOpen = trigger === citation;
+      close();
+      if (!alreadyOpen) show(citation, entries);
       return;
     }
     const crossref = event.target.closest("[data-paper-crossref]");
-    if (!crossref || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    const target = document.getElementById(crossref.hash.slice(1));
-    if (target) {
-      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-      target.focus({ preventScroll: true });
-    }
-  });
-  document.addEventListener("click", (event) => {
-    if (!popover || popover.contains(event.target) || event.target.closest("[data-paper-citation]")) return;
-    close();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !popover) return;
-    event.preventDefault();
-    close(true);
-  });
-  document.addEventListener("scroll", (event) => {
-    if (!popover || (event.target instanceof Node && popover.contains(event.target))) return;
-    close(popover.contains(document.activeElement));
-  }, { capture: true, passive: true });
-  window.addEventListener("resize", () => {
-    if (popover) close(popover.contains(document.activeElement));
+    if (crossref) focusFragment(crossref);
   });
 };
+if (app.querySelector("[data-paper-citation], [data-paper-crossref]")) setupReferences();

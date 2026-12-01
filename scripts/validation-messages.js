@@ -26,6 +26,8 @@ const messages = {
   yearFormat: "must be a four-digit year or 20XX/20XY placeholder",
   unknownAuthor: "unknown author {id}",
   duplicateAuthor: "duplicate author {id}",
+  missingPublicationPage: "assign a publication title link to /papars/{slug}/",
+  duplicatePublicationPage: "another publication already uses /papars/{slug}/",
   atLeastOneView: "must contain at least one enabled view",
   atLeastOneItem: "must contain at least one enabled item",
   unsupportedChoice: "unsupported value {value}",

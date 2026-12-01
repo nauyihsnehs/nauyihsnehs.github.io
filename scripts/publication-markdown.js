@@ -25,14 +25,6 @@ export const readPublicationMarkdown = (value, projectRoot) => {
   }
 };
 
-export const loadPublicationBodies = (content, projectRoot) => {
-  const publications = content.sections.find(({ id }) => id === "publications");
-  return new Map((publications?.items || []).map((item) => [
-    item.id,
-    readPublicationMarkdown(item.bodyMarkdownPath, projectRoot),
-  ]));
-};
-
 export const readMarkdownImage = (value, publicRoot) => {
   if (path.extname(value).toLowerCase() !== ".webp") return undefined;
   const absolute = path.resolve(publicRoot, value);

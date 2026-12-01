@@ -108,7 +108,7 @@ const createParser = (inline) => {
       token.attrSet("id", id);
       token.attrSet("class", `paper-figure${layout !== "wide" ? " paper-figure-half" : ""}`);
       token.meta = { layout };
-      children[0].meta = { paperFigure: true };
+      children[0].meta = { figureNumber: number };
       const closing = state.tokens[index + 2];
       closing.tag = "figure";
       const openingCaption = state.tokens[index + 3];
@@ -182,8 +182,8 @@ const createParser = (inline) => {
     token.attrSet("loading", "lazy");
     token.attrSet("decoding", "async");
     const html = image(tokens, index, options, env, renderer);
-    return token.meta?.paperFigure
-      ? `<div class="paper-figure-image">${html}</div>`
+    return token.meta?.figureNumber
+      ? `<a class="paper-figure-image" href="${parser.utils.escapeHtml(source)}"><span class="visually-hidden">Open full-size figure ${token.meta.figureNumber}. </span>${html}</a>`
       : html;
   };
   return parser;
