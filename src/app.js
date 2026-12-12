@@ -36,31 +36,5 @@ if (backToTop) {
   updateBackToTop();
 }
 
-const views = [...document.querySelectorAll("[data-resource-view]")];
-if (views.length) {
-  const viewLinks = document.querySelectorAll("[data-resource-view-link]");
-  let activeView;
-  const showView = (requested) => {
-    if (requested === "main" && activeView) return;
-    activeView = views.find((view) => view.dataset.resourceView === requested) ?? views[0];
-    for (const view of views) view.hidden = view !== activeView;
-    for (const link of viewLinks) {
-      if (link.dataset.resourceViewLink === activeView.dataset.resourceView) {
-        link.setAttribute("aria-current", "page");
-      } else {
-        link.removeAttribute("aria-current");
-      }
-    }
-  };
-  for (const link of viewLinks) {
-    link.addEventListener("click", (event) => {
-      if (event.defaultPrevented || event.button !== 0 ||
-          event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      if (location.hash !== link.hash) history.pushState(null, "", link.hash);
-      showView(link.dataset.resourceViewLink);
-    });
-  }
-  addEventListener("hashchange", () => showView(location.hash.slice(1)));
-  showView(location.hash.slice(1));
-}
+export const isPlainClick = (event) => !event.defaultPrevented && event.button === 0 &&
+  !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;

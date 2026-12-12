@@ -1,7 +1,9 @@
 import MarkdownIt from "markdown-it";
 import { tex } from "@mdit/plugin-tex";
 import katex from "katex";
+import { isExternal } from "./html.js";
 import { installPaperReferences } from "./paper-references.js";
+import { publicHref } from "./publication-pages.js";
 
 const markdownError = (code, params = {}) =>
   Object.assign(new Error(code), { code, params });
@@ -18,12 +20,7 @@ const createParser = (inline) => {
   const parser = new MarkdownIt({ html: false, linkify: false, typographer: false });
   parser.validateLink = safeLink;
   const normalizeLink = parser.normalizeLink.bind(parser);
-  parser.normalizeLink = (value) => {
-    const url = normalizeLink(value);
-    return /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(url)
-      ? url
-      : `/${url.replace(/^\.\//, "")}`;
-  };
+  parser.normalizeLink = (value) => publicHref(normalizeLink(value));
 
   parser.use(tex, {
     delimiters: "all",
@@ -53,9 +50,12 @@ const createParser = (inline) => {
   const linkOpen = parser.renderer.rules.link_open ||
     ((tokens, index, options, _env, renderer) => renderer.renderToken(tokens, index, options));
   parser.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
-    if (/^https?:/i.test(tokens[index].attrGet("href"))) {
+    const href = tokens[index].attrGet("href");
+    if (isExternal(href)) {
       tokens[index].attrSet("target", "_blank");
       tokens[index].attrSet("rel", "noopener noreferrer");
+    } else if (href.startsWith("/")) {
+      env.onLocalLink?.(href);
     }
     return linkOpen(tokens, index, options, env, renderer);
   };
@@ -147,11 +147,6 @@ const createParser = (inline) => {
 
   installPaperReferences(parser, markdownError);
 
-
-  parser.renderer.rules.heading_open = (tokens, index, options, _env, renderer) => {
-    if (tokens[index].tag === "h1") throw markdownError("markdownHeading");
-    return renderer.renderToken(tokens, index, options);
-  };
   parser.renderer.rules.table_open = (tokens, index, options, _env, renderer) =>
     `<div class="prose-scroll" role="region" aria-label="Table" tabindex="0">${renderer.renderToken(tokens, index, options)}`;
   parser.renderer.rules.table_close = (tokens, index, options, _env, renderer) =>
@@ -192,9 +187,7 @@ const createParser = (inline) => {
 const inlineParser = createParser(true);
 const blockParser = createParser(false);
 
-export const renderMarkdown = (source, { inline = false, onImage, headings } = {}) => {
+export const renderMarkdown = (source, { inline = false, ...env } = {}) => {
   const parser = inline ? inlineParser : blockParser;
-  return inline
-    ? parser.renderInline(source, { onImage })
-    : parser.render(source, { onImage, headings });
+  return inline ? parser.renderInline(source, env) : parser.render(source, env);
 };

@@ -1,17 +1,10 @@
 import { applyAppearance } from "./appearance.js";
+import { escapeHtml, hrefAttributes } from "./html.js";
 import { renderMarkdown } from "./markdown.js";
-import { publicationPageSlug } from "./publication-pages.js";
-
-const escape = (value) =>
-  String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+import { publicationPageSlug, publicHref } from "./publication-pages.js";
 
 const publicationYear = (item) =>
-  `${escape(item.venueShort)} ${escape(item.year)}`;
+  `${escapeHtml(item.venueShort)} ${escapeHtml(item.year)}`;
 
 const formatBuildTime = (value) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -46,7 +39,7 @@ const linkIconPaths = {
 };
 
 const linkIconPath = (id, venue = "") => {
-  if (id !== "paper") return linkIconPaths[id] || "";
+  if (id !== "paper") return Object.hasOwn(linkIconPaths, id) ? linkIconPaths[id] : "";
   const publisher = String(venue).toLowerCase();
   return publisher.includes("acm")
     ? "icons/acm.svg"
@@ -57,7 +50,7 @@ const linkIconPath = (id, venue = "") => {
 
 // Inline mask-image URLs resolve against the page, including after Vite rebases them.
 const maskIcon = (className, path) =>
-  `<span class="${className}" aria-hidden="true" style="mask-image:url('/${escape(path.replaceAll("'", "%27"))}')"></span>`;
+  `<span class="${className}" aria-hidden="true" style="mask-image:url('/${escapeHtml(path.replaceAll("'", "%27"))}')"></span>`;
 
 const linkIcon = (id, venue = "") => {
   const path = linkIconPath(id, venue);
@@ -65,7 +58,7 @@ const linkIcon = (id, venue = "") => {
 };
 
 const linkLabel = (item, venue = "") =>
-  `${linkIcon(item.id, venue)}${escape(item.label)}`;
+  `${linkIcon(item.id, venue)}${escapeHtml(item.label)}`;
 
 const modeIcons = {
   auto: '<svg data-mode-icon="auto" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="mode-icon-fill" d="M12 4.5a7.5 7.5 0 0 1 0 15Z"/></svg>',
@@ -73,56 +66,68 @@ const modeIcons = {
   dark: '<svg data-mode-icon="dark" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.5 15.3A8 8 0 0 1 8.7 4.5a8 8 0 1 0 10.8 10.8Z"/></svg>',
 };
 
-const publicHref = (href) => /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)
-  ? href
-  : `/${href.replace(/^\.\//, "")}`;
+const enabled = (items) => items.filter((item) => item.enabled);
+const text = (value, tag = "span", attributes = "") =>
+  `<${tag}${attributes}>${escapeHtml(value)}</${tag}>`;
+const richText = (value, className = "") =>
+  `<p class="rich-text${className ? ` ${className}` : ""}">${renderMarkdown(value, { inline: true })}</p>`;
+const attribute = (value, name) => `${name}="${escapeHtml(value)}"`;
+const linkedText = (label, href) =>
+  href ? `<a ${hrefAttributes(href)}>${escapeHtml(label)}</a>` : text(label);
 
-const linkAttributes = (href) =>
-  /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")
-    ? ' target="_blank" rel="noreferrer"'
+const renderActions = (items, className, label, emptyLabel, venue = "") => {
+  if (!items.length) return "";
+  const actions = items.map((item) =>
+    item.href
+      ? `<a ${hrefAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
+      : `<span title="${escapeHtml(emptyLabel)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
+  );
+  return `<div class="action-links ${className}" role="group" aria-label="${escapeHtml(label)}">${actions.join("")}</div>`;
+};
+
+const renderAuthors = (authors, directory, note, className) => {
+  const names = authors.map(({ authorId, coFirst }) => {
+    const { name, href } = directory.get(authorId);
+    const marker = coFirst
+      ? `<sup class="author-marker" aria-hidden="true">*</sup><span class="visually-hidden"> (${escapeHtml(note)})</span>`
+      : "";
+    return linkedText(name, href) + marker;
+  });
+  const footnote = authors.some(({ coFirst }) => coFirst)
+    ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(note)}</p>`
     : "";
+  return `<p class="authors ${className}">${names.join(", ")}</p>${footnote}`;
+};
+
+const renderModeToggle = ({ display, ui }) => {
+  const labels = Object.fromEntries(display.modes.map((mode) => [mode, `${ui.mode}: ${ui[mode]}`]));
+  return `<button class="floating-button mode-toggle" type="button" data-mode-toggle disabled
+    data-modes="${escapeHtml(JSON.stringify(display.modes))}" data-mode-labels="${escapeHtml(JSON.stringify(labels))}"
+    aria-label="${escapeHtml(labels[display.defaultMode])}">${display.modes.map((mode) => modeIcons[mode]).join("")}</button>`;
+};
 
 const createPage = (content, buildTime, metadata) => {
-  const text = (value, tag = "span", attributes = "") =>
-    `<${tag}${attributes}>${escape(value)}</${tag}>`;
-  const richText = (value, className = "") =>
-    `<p class="rich-text${className ? ` ${className}` : ""}">${renderMarkdown(value, { inline: true })}</p>`;
-  const attribute = (value, name) =>
-    `${name}="${escape(value)}"`;
-  const enabled = (items) => items.filter((item) => item.enabled);
-  const directory = new Map((content.authors || []).map((author) => [author.id, author]));
-  const links = (items, venue = "") =>
-    items
-      .map((item) =>
-        item.href
-          ? `<a href="${escape(publicHref(item.href))}"${linkAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
-          : `<span data-empty-link title="${escape(content.ui.replaceLink)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
-      )
-      .join("");
-  const authors = (items) => items.map(({ authorId, coFirst }) => {
-    const { name, href } = directory.get(authorId);
-    const author = href
-      ? `<a href="${escape(publicHref(href))}"${linkAttributes(href)}>${escape(name)}</a>`
-      : text(name);
-    return author + (coFirst ? '<sup class="author-marker" aria-hidden="true">*</sup>' : "");
-  }).join(", ");
-  const authorNote = (items) =>
-    items.some(({ coFirst }) => coFirst)
-      ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(content.ui.coFirst)}</p>`
-      : "";
-  const modeLabels = Object.fromEntries(content.display.modes.map((mode) =>
-    [mode, `${content.ui.mode}: ${content.ui[mode]}`],
-  ));
-  const modeToggle = `<button class="floating-button mode-toggle" type="button" data-mode-toggle data-modes="${escape(JSON.stringify(content.display.modes))}" data-mode-labels="${escape(JSON.stringify(modeLabels))}" aria-label="${escape(modeLabels[content.display.defaultMode])}" disabled>${content.display.modes.map((mode) => modeIcons[mode]).join("")}</button>`;
+  const { ui, profile } = content;
+  const directory = new Map(content.authors.map((author) => [author.id, author]));
+  const authors = (items, className) => renderAuthors(items, directory, ui.coFirst, className);
+  const links = (items, className, label, venue) => renderActions(items, className, label, ui.replaceLink, venue);
+
   const render = (main, className = "", floatingControls = "") => {
     const body = `
-      <a class="skip-link" id="skip-link" href="#main" ${attribute(content.ui.skip, "aria-label")}>${escape(content.ui.skip)}</a>
-      <div class="floating-tools"><a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main" ${attribute(content.ui.backToTop, "aria-label")} title="${escape(content.ui.backToTop)}">${icons.up}</a>${floatingControls}${modeToggle}</div>
-      <main id="main" class="page-shell${className ? ` ${className}` : ""}">
+      <a class="skip-link" id="skip-link" href="#main">${escapeHtml(ui.skip)}</a>
+      <div class="floating-tools">
+        <a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main"
+          aria-label="${escapeHtml(ui.backToTop)}" title="${escapeHtml(ui.backToTop)}">${icons.up}</a>
+        ${floatingControls}
+        ${renderModeToggle(content)}
+      </div>
+      <main id="main" tabindex="-1" class="page-shell${className ? ` ${className}` : ""}">
         ${main}
-        <footer><span>© ${new Date(buildTime).getUTCFullYear()} ${text(content.profile.name)}</span><span>${text(content.ui.lastUpdated)} <time data-build-time datetime="${escape(buildTime)}">${escape(formatBuildTime(buildTime))}</time></span></footer>
-      </main>
-      `;
+        <footer>
+          <span>© ${new Date(buildTime).getUTCFullYear()} ${text(profile.name)}</span>
+          <span>${text(ui.lastUpdated)} <time datetime="${escapeHtml(buildTime)}">${escapeHtml(formatBuildTime(buildTime))}</time></span>
+        </footer>
+      </main>`;
     return {
       body,
       title: metadata.title,
@@ -131,7 +136,7 @@ const createPage = (content, buildTime, metadata) => {
       mode: content.display.defaultMode,
     };
   };
-  return { attribute, authors, authorNote, enabled, links, render, richText, text };
+  return { authors, links, render };
 };
 
 export const renderAppearance = (display) => {
@@ -149,103 +154,187 @@ export const renderAppearance = (display) => {
   </script>`;
 };
 
-export const renderSite = (content, buildTime) => {
-  const { attribute, authors, authorNote, enabled, links, render, richText, text } = createPage(
-    content,
-    buildTime,
-    content.site,
-  );
-  const asset = (path) => escape(path);
+const renderContact = (section, ui) => {
   const contactIcon = (icon) => maskIcon("contact-icon", icon);
-  const externalIcon = ({ platform, label, href, icon }) =>
-    href
-      ? `<a class="profile-icon-link" data-platform="${platform}" href="${escape(href)}" target="_blank" rel="noreferrer" aria-label="${escape(label)}" title="${escape(label)}">${contactIcon(icon)}</a>`
-      : `<span class="profile-icon-link profile-icon-link--empty" data-platform="${platform}" data-empty-label="${escape(label)}" role="img" aria-label="${escape(label)}" title="${escape(label)}: ${escape(content.ui.replaceLink)}">${contactIcon(icon)}</span>`;
-  const popover = (item) => `
-    <template data-contact-template="${item.platform}">
-      <div class="profile-contact-popover" id="contact-popover-${item.platform}" data-contact-popover role="dialog" aria-modal="false" aria-labelledby="contact-popover-title-${item.platform}">
-        <button class="contact-popover-close" type="button" data-contact-close ${attribute(content.ui.closeContact, "aria-label")} title="${escape(content.ui.closeContact)}">×</button>
-        <strong id="contact-popover-title-${item.platform}">${escape(item.label)}</strong>
-        <img src="./${asset(item.qr)}" ${attribute(item.qrAlt, "alt")} width="160" height="160" loading="lazy" decoding="async"/>
-        <span class="contact-account">${escape(item.account)}</span>
-      </div>
-    </template>`;
-  const socialIcon = (item) =>
-    item.qr
-      ? `<span class="contact-icon-anchor" data-contact-anchor="${item.platform}"><button class="profile-icon-link" type="button" data-platform="${item.platform}" data-qr-contact="${item.platform}" aria-label="${escape(item.label)}" title="${escape(item.label)}" aria-haspopup="dialog" aria-expanded="false" disabled>${contactIcon(item.icon)}</button>${popover(item)}</span>`
-      : externalIcon(item);
-  const motion = ({ type, src }) => type === "video"
-    ? `<video class="media-alternate" data-motion-video data-src="./${asset(src)}" muted loop playsinline preload="none" aria-hidden="true"></video>`
-    : `<img class="media-alternate" data-motion-image data-src="./${asset(src)}" alt="" aria-hidden="true"/>`;
-  const teaser = (item, label) => {
-    const poster = `<img class="media-primary" src="./${asset(item.poster)}" ${attribute(item.alt, "alt")} loading="lazy" decoding="async"/>`;
-    return item.motion?.src
-      ? `<button type="button" class="teaser-media swap-media" data-swap-media ${attribute(label, "aria-label")} aria-pressed="false" disabled>${poster}${motion(item.motion)}</button>`
-      : `<div class="teaser-media">${poster}</div>`;
+  const email = (item) => {
+    const label = ui[`${item.type}Email`];
+    return `<a class="profile-email-link" href="mailto:${escapeHtml(item.address)}" title="${escapeHtml(label)}"
+      aria-label="${escapeHtml(`${label}: ${item.address}`)}">${contactIcon(item.icon)}${text(item.address)}</a>`;
   };
-  const date = (value) => {
-    if (value === "TBD") return '<span class="education-date">TBD</span>';
-    const [year, month] = value.split("-");
-    const real = /^\d{4}$/.test(year);
-    const english = real
-      ? new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${value}-01T00:00:00Z`))
-      : `${new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`2000-${month}-01T00:00:00Z`))} ${year}`;
-    return `<time class="education-date" datetime="${value}">${english}</time>`;
-  };
-  const sectionRenderers = {
-    contact: (section) => `
-      <div class="contact-panel" data-contact-area role="group" ${attribute(content.ui.personalLinks, "aria-label")}>
-        <div class="profile-email-row" role="group" ${attribute(content.ui.emails, "aria-label")}>${enabled(section.emails)
-          .map((item) => {
-            const label = content.ui[`${item.type}Email`];
-            return `<a class="profile-email-link" href="mailto:${escape(item.address)}" data-email="${escape(item.address)}" title="${escape(label)}" aria-label="${escape(`${label}: ${item.address}`)}">${contactIcon(item.icon)}<span>${escape(item.address)}</span></a>`;
-          })
-          .join("")}</div>
-        <div class="profile-icon-row" role="group" ${attribute(content.ui.personalLinks, "aria-label")}>${enabled(section.academicLinks).map(externalIcon).join("")}${enabled(section.socialLinks).map(socialIcon).join("")}</div>
-      </div>`,
-    research: (section) => {
-      const items = enabled(section.items);
-      const cards = items.map((item) => {
-        const descriptionId = `research-description-${item.id}`;
-        return `<article class="research-card" data-research-card="${item.id}" tabindex="0" aria-describedby="${descriptionId}"><div class="research-visual"><img src="./${asset(item.image.src)}" ${attribute(item.image.alt, "alt")} loading="lazy" decoding="async"/><p class="research-description" id="${descriptionId}"><span class="rich-text">${renderMarkdown(item.description, { inline: true })}</span></p></div><div class="research-copy">${text(item.title, "h3")}<ul class="research-keywords" ${attribute(item.title, "aria-label")}>${item.keywords.map((word) => `<li>${escape(word)}</li>`).join("")}</ul></div></article>`;
-      }).join("");
-      return `<div class="research-grid">${cards}</div>`;
-    },
-    publications: (section) =>
-      `<div class="publication-list">${enabled(section.items)
-        .map((item) => `<article class="publication-item">${teaser(item.teaser, content.ui.showMotion)}<div class="publication-copy"><p class="publication-meta">${publicationYear(item)} · ${text(item.venue)}</p><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}"${linkAttributes(item.titleUrl)}>${escape(item.title)}</a>` : text(item.title)}</h3><p class="publication-authors">${authors(item.authors)}</p>${authorNote(item.authors)}<div class="publication-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(item.links, item.venue)}</div></div></article>`)
-        .join("")}</div>`,
-    education: (section) =>
-      `<div class="education-timeline">${enabled(section.items)
-        .map((item) => `<article class="education-item"><div class="education-dates">${date(item.endDate)}${date(item.startDate)}</div><div class="education-copy${item.highlights?.length ? "" : " education-copy--compact"}">${item.institutionUrl ? `<a class="education-logo" href="${escape(item.institutionUrl)}" target="_blank" rel="noreferrer"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></a>` : `<span class="education-logo"><img src="./${asset(item.logo)}" ${attribute(item.logoAlt, "alt")} loading="lazy" decoding="async"/></span>`}<div class="education-text">${text(item.institution, "h3")}${text(item.degree, "p")}${text(item.detail, "p", ' class="secondary"')}</div>${item.highlights?.length ? `<ul class="education-highlights">${item.highlights.map((highlight) => `<li>${highlight.href ? `<a href="${escape(highlight.href)}" target="_blank" rel="noreferrer">${escape(highlight.text)}</a>` : text(highlight.text)}</li>`).join("")}</ul>` : ""}</div></article>`)
-        .join("")}</div>`,
-    projects: (section) =>
-      `<div class="project-list">${enabled(section.items)
-        .map((item) => `<article class="project-item">${teaser(item.teaser, content.ui.showProjectMotion)}<div class="project-copy"><h3>${item.titleUrl ? `<a href="${escape(item.titleUrl)}" target="_blank" rel="noreferrer">${escape(item.title)}</a>` : text(item.title)}</h3>${richText(item.description, "project-description")}<div class="project-links" ${attribute(content.ui.projectLinks, "aria-label")}>${links(item.links)}</div></div></article>`)
-        .join("")}</div>`,
-    resources: (section) =>
-      `<div class="resource-grid" role="group" ${attribute(content.ui.resourceLinks, "aria-label")}>${enabled(section.items)
-        .map((item) => `<a class="resource-card" href="./resources/#${item.id}">${text(item.title)}${icons.forward}</a>`)
-        .join("")}</div>`,
+  const externalIcon = ({ label, href, icon }) => href
+    ? `<a class="profile-icon-link" ${hrefAttributes(href)} aria-label="${escapeHtml(label)}"
+        title="${escapeHtml(label)}">${contactIcon(icon)}</a>`
+    : `<span class="profile-icon-link profile-icon-link--empty" role="img" aria-label="${escapeHtml(label)}"
+        title="${escapeHtml(label)}: ${escapeHtml(ui.replaceLink)}">${contactIcon(icon)}</span>`;
+
+  const socialIcon = (item) => {
+    if (!item.qr) return externalIcon(item);
+    const id = `contact-popover-${item.id}`;
+    const label = escapeHtml(item.label);
+    const account = escapeHtml(item.account);
+    const source = escapeHtml(publicHref(item.qr));
+    return `<span class="contact-icon-anchor" data-contact-anchor="${item.platform}">
+      <button class="profile-icon-link" type="button" data-qr-contact="${item.platform}" disabled
+        aria-label="${label}" title="${label}" aria-haspopup="dialog" aria-expanded="false">${contactIcon(item.icon)}</button>
+      <noscript><a class="contact-fallback" href="${source}">${label} · ${account}</a></noscript>
+      <template>
+        <div class="profile-contact-popover" id="${id}" role="dialog" aria-labelledby="${id}-title">
+          <button class="contact-popover-close" type="button" data-contact-close
+            aria-label="${escapeHtml(ui.closeContact)}" title="${escapeHtml(ui.closeContact)}">×</button>
+          <strong id="${id}-title">${label}</strong>
+          <img src="${source}" alt="${escapeHtml(item.qrAlt)}" width="160" height="160" loading="lazy" decoding="async"/>
+          <span class="contact-account">${account}</span>
+        </div>
+      </template>
+    </span>`;
   };
 
-  const renderSection = (section) =>
-    `<section class="content-section${section.id === "contact" ? " contact-section" : section.id === "research" ? " research-section" : section.id === "resources" ? " resources-section" : ""}" aria-labelledby="${section.id}-title"><h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>${sectionRenderers[section.id](section)}</section>`;
+  return `<div class="contact-panel" data-contact-area>
+    <div class="profile-email-row" role="group" aria-label="${escapeHtml(ui.emails)}">
+      ${enabled(section.emails).map(email).join("")}
+    </div>
+    <div class="profile-icon-row" role="group" aria-label="${escapeHtml(ui.personalLinks)}">
+      ${enabled(section.academicLinks).map(externalIcon).join("")}${enabled(section.socialLinks).map(socialIcon).join("")}
+    </div>
+  </div>`;
+};
+
+const renderTeaser = (item, label) => {
+  const poster = `<img class="media-primary" src="${escapeHtml(publicHref(item.poster))}" alt="${escapeHtml(item.alt)}" loading="lazy" decoding="async"/>`;
+  if (!item.motion?.src) return `<div class="teaser-media">${poster}</div>`;
+  const src = escapeHtml(publicHref(item.motion.src));
+  const motion = item.motion.type === "video"
+    ? `<video class="media-alternate" data-motion-video data-src="${src}" muted loop playsinline preload="none" aria-hidden="true"></video>`
+    : `<img class="media-alternate" data-motion-image data-src="${src}" alt="" aria-hidden="true"/>`;
+  return `<button type="button" class="teaser-media swap-media" data-swap-media disabled
+    aria-label="${escapeHtml(label)}" aria-pressed="false">${poster}${motion}</button>`;
+};
+
+const renderResearch = (item) => {
+  const descriptionId = `research-description-${item.id}`;
+  return `<article class="research-card" data-research-card="${item.id}" tabindex="0" aria-describedby="${descriptionId}">
+    <div class="research-copy">
+      ${text(item.title, "h3")}
+      <ul class="research-keywords" aria-label="${escapeHtml(item.title)}">
+        ${item.keywords.map((word) => text(word, "li")).join("")}
+      </ul>
+    </div>
+    <img class="research-visual" src="${escapeHtml(publicHref(item.image.src))}" alt="${escapeHtml(item.image.alt)}" loading="lazy" decoding="async"/>
+    <p class="research-description" id="${descriptionId}">
+      <span class="rich-text">${renderMarkdown(item.description, { inline: true })}</span>
+    </p>
+  </article>`;
+};
+
+const monthFormatter = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+const educationDate = (value) => {
+  if (value === "TBD") return '<span class="education-date">TBD</span>';
+  const [year, month] = value.split("-");
+  const label = `${monthFormatter.format(new Date(`2000-${month}-01T00:00:00Z`))} ${year}`;
+  return /^\d{4}$/.test(year)
+    ? `<time class="education-date" datetime="${value}">${label}</time>`
+    : text(label, "span", ' class="education-date"');
+};
+
+const renderEducation = (item) => {
+  const logo = `<img src="${escapeHtml(publicHref(item.logo))}" width="44" height="44" alt="${escapeHtml(item.logoAlt)}" loading="lazy" decoding="async"/>`;
+  const school = item.institutionUrl
+    ? `<a class="education-logo" ${hrefAttributes(item.institutionUrl)}>${logo}</a>`
+    : `<span class="education-logo">${logo}</span>`;
+  const highlights = item.highlights?.length
+    ? `<ul class="education-highlights">${item.highlights.map(({ text, href }) => `<li>${linkedText(text, href)}</li>`).join("")}</ul>`
+    : "";
+  return `<article class="education-item">
+    <div class="education-dates">${educationDate(item.endDate)}${educationDate(item.startDate)}</div>
+    <div class="education-copy${highlights ? "" : " education-copy--compact"}">
+      ${school}
+      <div class="education-text">
+        ${text(item.institution, "h3")}
+        ${text(item.degree, "p")}
+        ${text(item.detail, "p", ' class="secondary"')}
+      </div>
+      ${highlights}
+    </div>
+  </article>`;
+};
+
+const renderProfile = ({ profile, ui }) => {
+  const sources = profile.portrait.sources.map(publicHref);
+  return `<header class="profile-header">
+    <button type="button" class="swap-media portrait-media" data-portrait-carousel data-portrait-index="0"
+      data-portrait-sources="${escapeHtml(JSON.stringify(sources))}" aria-label="${escapeHtml(ui.cyclePortrait)}" disabled>
+      <img class="media-primary" data-portrait-image src="${escapeHtml(sources[0])}" alt="${escapeHtml(profile.portrait.alt)}"
+        width="480" height="640" decoding="async" fetchpriority="high"/>
+    </button>
+    <div class="profile-copy">
+      ${text(profile.name, "h1")}
+      ${text(profile.role, "p", ' class="profile-role"')}
+      ${richText(profile.introduction, "profile-introduction")}
+    </div>
+  </header>`;
+};
+
+export const renderSite = (content, buildTime) => {
+  const { authors, links, render } = createPage(content, buildTime, content.site);
+  const { ui } = content;
+  const list = (section, className, renderItem) =>
+    `<div class="${className}">${enabled(section.items).map(renderItem).join("")}</div>`;
+  const publication = (item) => `<article class="publication-item">
+    ${renderTeaser(item.teaser, ui.showMotion)}
+    <div class="publication-copy">
+      <p class="publication-meta">${publicationYear(item)} · ${text(item.venue)}</p>
+      <h3>${linkedText(item.title, item.titleUrl)}</h3>
+      ${authors(item.authors, "publication-authors")}
+      ${links(item.links, "publication-links", ui.publicationLinks, item.venue)}
+    </div>
+  </article>`;
+  const project = (item) => `<article class="project-item">
+    ${renderTeaser(item.teaser, ui.showProjectMotion)}
+    <div class="project-copy">
+      <h3>${linkedText(item.title, item.titleUrl)}</h3>
+      ${richText(item.description, "project-description")}
+      ${links(item.links, "project-links", ui.projectLinks)}
+    </div>
+  </article>`;
+  const sectionRenderers = {
+    contact: (section) => renderContact(section, ui),
+    research: (section) => list(section, "research-grid", renderResearch),
+    publications: (section) => list(section, "publication-list", publication),
+    education: (section) => list(section, "education-timeline", renderEducation),
+    projects: (section) => list(section, "project-list", project),
+    resources: (section) => `<div class="resource-grid" role="group" aria-label="${escapeHtml(ui.resourceLinks)}">
+      ${enabled(section.items).map((item) =>
+        `<a class="resource-card" href="./resources/#${item.id}">${text(item.title)}${icons.forward}</a>`,
+      ).join("")}
+    </div>`,
+  };
+  const renderSection = (section) => `
+    <section class="content-section ${section.id}-section" aria-labelledby="${section.id}-title">
+      <h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>
+      ${sectionRenderers[section.id](section)}
+    </section>`;
+
   const sections = enabled(content.sections);
-  const firstContact = sections[0]?.id === "contact" ? sections.shift() : null;
-  const portraitSources = content.profile.portrait.sources.map(
-    (source) => `./${source}`,
-  );
-  const portraitImage = `<img class="media-primary" data-portrait-image src="${escape(portraitSources[0])}" ${attribute(content.profile.portrait.alt, "alt")} width="480" height="640" decoding="async" fetchpriority="high"/>`;
-  const profile = `
-      <header class="profile-header">
-        <button type="button" class="swap-media portrait-media" data-portrait-carousel data-portrait-index="0" data-portrait-sources="${escape(JSON.stringify(portraitSources))}" ${attribute(content.ui.cyclePortrait, "aria-label")} disabled>${portraitImage}</button>
-        <div class="profile-copy"><h1>${text(content.profile.name)}</h1>${text(content.profile.role, "p", ' class="profile-role"')}${richText(content.profile.introduction, "profile-introduction")}</div>
-      </header>`;
-  const overview = firstContact
-    ? `<div class="profile-overview">${profile}${renderSection(firstContact)}</div>`
+  const profile = renderProfile(content);
+  const overview = sections[0]?.id === "contact"
+    ? `<div class="profile-overview">${profile}${renderSection(sections.shift())}</div>`
     : profile;
   return render(overview + sections.map(renderSection).join(""));
+};
+
+const renderContents = (headings) => {
+  const contents = headings.filter(({ level }) => level === 2 || level === 3);
+  if (!contents.length) return "";
+  const entries = contents.map(({ id, title, level }) =>
+    `<li${level === 3 ? ' class="paper-contents-subsection"' : ""}><a href="#${id}">${text(title)}</a></li>`,
+  );
+  return `<details class="paper-contents-toggle" data-paper-contents>
+    <summary class="floating-button" aria-label="Contents" aria-controls="paper-contents">${icons.contents}</summary>
+    <nav id="paper-contents" class="paper-contents" aria-label="Contents">
+      <p>Contents</p>
+      <ul>${entries.join("")}</ul>
+    </nav>
+  </details>`;
 };
 
 export const renderPublicationPage = (content, buildTime, slug, { readBody, onImage } = {}) => {
@@ -259,12 +348,9 @@ export const renderPublicationPage = (content, buildTime, slug, { readBody, onIm
     title: `${item.title} — ${content.profile.name}`,
     description: `${item.year} ${item.venue} publication by ${content.profile.name}.`,
   };
-  const { attribute, authors, authorNote, links, render, text } = createPage(
-    content,
-    buildTime,
-    metadata,
-  );
-  const pageLinks = item.links.filter(({ href }) => href !== item.titleUrl);
+  const { authors, links, render } = createPage(content, buildTime, metadata);
+  const titleHref = publicHref(item.titleUrl);
+  const pageLinks = item.links.filter(({ href }) => publicHref(href) !== titleHref);
   const body = readBody?.(item.bodyMarkdownPath) ?? "";
   const headings = [];
   let bodyHtml = "";
@@ -275,25 +361,20 @@ export const renderPublicationPage = (content, buildTime, slug, { readBody, onIm
       throw new Error(`${item.bodyMarkdownPath}: ${error.params?.message || error.message}`, { cause: error });
     }
   }
-  const contents = headings.filter(({ level }) => level === 2 || level === 3);
-  const contentsHtml = contents.length
-    ? `<details class="paper-contents-toggle" data-paper-contents><summary class="floating-button" aria-label="Contents" aria-controls="paper-contents">${icons.contents}</summary><nav id="paper-contents" class="paper-contents" aria-label="Contents"><p>Contents</p><ul>${contents.map(({ id, title, level }) => `<li${level === 3 ? ' class="paper-contents-subsection"' : ""}><a href="#${id}">${text(title)}</a></li>`).join("")}</ul></nav></details>`
-    : "";
   const main = `
     <header class="paper-page-header">
-      <a class="paper-page-back" href="../../">${icons.back}${text(content.ui.home)}</a>
+      <a class="home-link paper-page-back" href="../../">${icons.back}${text(content.ui.home)}</a>
       <div class="paper-page-heading">
         <p class="paper-page-meta">${publicationYear(item)} · ${text(item.venue)}</p>
         ${text(item.title, "h1", ' id="paper-title"')}
-        <p class="paper-page-authors">${authors(item.authors)}</p>
-        ${authorNote(item.authors)}
-        <div class="paper-page-links" ${attribute(content.ui.publicationLinks, "aria-label")}>${links(pageLinks, item.venue)}</div>
+        ${authors(item.authors, "paper-page-authors")}
+        ${links(pageLinks, "paper-page-links", content.ui.publicationLinks, item.venue)}
       </div>
     </header>
     <section class="paper-page-body" aria-labelledby="paper-title">
       ${bodyHtml ? `<div class="paper-prose">${bodyHtml}</div>` : text(content.ui.projectPageIntro, "p", ' class="paper-page-intro"')}
     </section>`;
-  return render(main, "paper-page-shell", contentsHtml);
+  return render(main, "paper-page-shell", renderContents(headings));
 };
 
 export const renderResourcesPage = (content, buildTime) => {
@@ -301,16 +382,12 @@ export const renderResourcesPage = (content, buildTime) => {
     title: content.resourcePage.metaTitle,
     description: content.resourcePage.description,
   };
-  const { attribute, enabled, render, richText, text } = createPage(
-    content,
-    buildTime,
-    metadata,
-  );
+  const { render } = createPage(content, buildTime, metadata);
   const views = enabled(content.resourcePage.views);
   const entry = (item) => {
     const link = item.href
-      ? `<a class="resource-entry-link" href="${escape(publicHref(item.href))}"${linkAttributes(item.href)} ${attribute(`${content.ui.openResource}: ${item.title}`, "aria-label")}>${text(content.ui.openResource)}${icons.arrow}</a>`
-      : `<span class="resource-entry-link resource-entry-link--empty" data-empty-link title="${escape(content.ui.replaceLink)}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
+      ? `<a class="resource-entry-link" ${hrefAttributes(item.href)} ${attribute(`${content.ui.openResource}: ${item.title}`, "aria-label")}>${text(content.ui.openResource)}${icons.arrow}</a>`
+      : `<span class="resource-entry-link resource-entry-link--empty" title="${escapeHtml(content.ui.replaceLink)}">${text(content.ui.resourcePlaceholder)}<span aria-hidden="true">＋</span></span>`;
     return `<article class="resource-entry${item.href ? "" : " resource-entry--placeholder"}">${text(item.title, "h3")}${richText(item.description)}${link}</article>`;
   };
   const navigation = `
@@ -319,9 +396,9 @@ export const renderResourcesPage = (content, buildTime) => {
     </nav>`;
   const panels = views
     .map((view) => `
-      <section class="resource-view" id="${view.id}" data-resource-view="${view.id}" aria-labelledby="${view.id}-title">
+      <section class="resource-view" id="${view.id}" data-resource-view="${view.id}" aria-labelledby="resource-title:${view.id}">
         <div class="resource-view-heading">
-          ${text(view.title, "h2", ` id="${view.id}-title"`)}
+          ${text(view.title, "h2", ` id="resource-title:${view.id}"`)}
           ${richText(view.description)}
         </div>
         <div class="resource-entry-grid" role="list" ${attribute(content.ui.resourceEntries, "aria-label")}>
@@ -331,7 +408,7 @@ export const renderResourcesPage = (content, buildTime) => {
     .join("");
   const main = `
     <header class="resource-page-header">
-      <a class="resource-home-link" href="../">${icons.back}${text(content.ui.home)}</a>
+      <a class="home-link resource-home-link" href="../">${icons.back}${text(content.ui.home)}</a>
       <div class="resource-page-copy">
         ${text(content.resourcePage.title, "h1")}
         ${richText(content.resourcePage.introduction)}

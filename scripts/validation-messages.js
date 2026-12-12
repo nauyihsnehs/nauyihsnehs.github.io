@@ -30,6 +30,7 @@ const messages = {
   duplicatePublicationPage: "another publication already uses /papars/{slug}/",
   atLeastOneView: "must contain at least one enabled view",
   atLeastOneItem: "must contain at least one enabled item",
+  reservedViewId: "{id} is reserved by the resources page",
   unsupportedChoice: "unsupported value {value}",
   defaultChoice: "must exist in {field}",
   modeOrder: "must contain auto, light, dark in this order",

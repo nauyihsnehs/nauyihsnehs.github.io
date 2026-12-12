@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,12 @@ const publicRoot = path.join(projectRoot, "public");
 const uploadsRoot = path.join(publicRoot, "content/uploads");
 const contentLimit = 2 * 1024 * 1024;
 const imageLimit = 10 * 1024 * 1024;
+let contentWrites = Promise.resolve();
 
+const readContentFile = () => readFile(contentPath);
+const contentRevision = (data) => createHash("sha256").update(data).digest("hex");
 export const loadContent = async () =>
-  JSON.parse(await readFile(contentPath, "utf8"));
+  JSON.parse((await readContentFile()).toString("utf8"));
 
 const send = (response, status, payload) => {
   response.statusCode = status;
@@ -70,22 +73,26 @@ const safeBaseName = (value) => {
   );
 };
 
-const saveContent = async (content) => {
+const saveContent = async (content, baseRevision) => {
   const data = `${JSON.stringify(content, null, 2)}\n`;
   const temporary = `${contentPath}.${randomBytes(16).toString("hex")}.tmp`;
   const file = await open(temporary, "wx");
+  let renamed = false;
   try {
     await file.writeFile(data).finally(() => file.close());
+    if (baseRevision !== contentRevision(await readContentFile())) return null;
     await rename(temporary, contentPath);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
+    renamed = true;
+    return contentRevision(data);
+  } finally {
+    if (!renamed) await rm(temporary, { force: true });
   }
 };
 
 const handleContent = async (request, response) => {
   if (request.method === "GET") {
-    send(response, 200, { content: await loadContent() });
+    const data = await readContentFile();
+    send(response, 200, { content: JSON.parse(data.toString("utf8")), revision: contentRevision(data) });
     return;
   }
   if (request.method !== "PUT") {
@@ -104,13 +111,17 @@ const handleContent = async (request, response) => {
     send(response, 400, { error: "invalidJson" });
     return;
   }
-  const errors = validateContent(payload?.content, publicRoot);
-  if (errors.length) {
-    send(response, 422, { error: "contentValidationFailed", errors });
-    return;
-  }
-  await saveContent(payload.content);
-  send(response, 200, { ok: true });
+  const write = contentWrites.then(async () => {
+    const conflict = [409, { error: "contentConflict" }];
+    if (payload?.baseRevision !== contentRevision(await readContentFile())) return conflict;
+    const errors = validateContent(payload.content, publicRoot);
+    if (errors.length) return [422, { error: "contentValidationFailed", errors }];
+    const revision = await saveContent(payload.content, payload.baseRevision);
+    return revision ? [200, { ok: true, revision }] : conflict;
+  });
+  contentWrites = write.catch(() => {});
+  const [status, result] = await write;
+  send(response, status, result);
 };
 
 const handleAsset = async (request, response, url) => {

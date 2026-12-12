@@ -1,9 +1,7 @@
-import "./app.js";
-import { positionPopover } from "./popover-position.js";
+import { isPlainClick } from "./app.js";
+import { watchPopover } from "./popover-position.js";
 
 const app = document.querySelector("#app");
-const isPlainClick = (event) => !event.defaultPrevented && event.button === 0 &&
-  !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
 const focusFragment = (link) => {
   const target = document.getElementById(link.hash.slice(1));
@@ -14,30 +12,37 @@ const focusFragment = (link) => {
 
 const contents = app.querySelector("[data-paper-contents]");
 if (contents) {
+  const summary = contents.querySelector("summary");
+  const close = (restoreFocus = false) => {
+    contents.open = false;
+    if (restoreFocus) summary.focus({ preventScroll: true });
+  };
   contents.addEventListener("click", (event) => {
     const link = event.target.closest('a[href^="#"]');
     if (!link || !isPlainClick(event)) return;
-    contents.open = false;
     focusFragment(link);
+    close();
   });
   document.addEventListener("click", (event) => {
-    if (contents.open && !contents.contains(event.target)) contents.open = false;
+    if (contents.open && !contents.contains(event.target)) close(contents.contains(document.activeElement));
+  });
+  document.addEventListener("focusin", (event) => {
+    if (contents.open && !contents.contains(event.target)) close();
   });
   document.addEventListener("keydown", (event) => {
-    if (!contents.open || event.key !== "Escape") return;
+    if (!contents.open || event.defaultPrevented || event.key !== "Escape" || !contents.contains(event.target)) return;
     event.preventDefault();
-    contents.open = false;
-    contents.querySelector("summary").focus({ preventScroll: true });
+    close(true);
   });
 }
 
 const setupReferences = () => {
   let trigger;
   let popover;
-  let listeners;
+  let stopWatching;
   const close = (restoreFocus = false) => {
     if (!popover) return;
-    listeners.abort();
+    stopWatching();
     popover.remove();
     trigger.removeAttribute("aria-controls");
     trigger.setAttribute("aria-expanded", "false");
@@ -75,47 +80,25 @@ const setupReferences = () => {
     }
     popover.append(header, body);
     document.body.append(popover);
-    positionPopover(link, popover);
-    const initialAnchor = link.getBoundingClientRect();
-    link.setAttribute("aria-haspopup", "dialog");
+    stopWatching = watchPopover(link, popover, close);
     link.setAttribute("aria-controls", popover.id);
     link.setAttribute("aria-expanded", "true");
     dismiss.focus({ preventScroll: true });
-    listeners = new AbortController();
-    const { signal } = listeners;
-    document.addEventListener("click", (event) => {
-      if (!popover.contains(event.target) && !link.contains(event.target)) close(popover.contains(document.activeElement));
-    }, { signal });
     popover.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
+      if (event.key !== "Tab") return;
+      const controls = popover.querySelectorAll("button, a[href]");
+      const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+      if (event.target === boundary) {
         event.preventDefault();
         close(true);
-      } else if (event.key === "Tab") {
-        const controls = popover.querySelectorAll("button, a[href]");
-        const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
-        if (event.target === boundary) {
-          event.preventDefault();
-          close(true);
-        }
       }
     });
-    document.addEventListener("focusin", (event) => {
-      if (!popover.contains(event.target) && event.target !== link) close();
-    }, { signal });
-    document.addEventListener("scroll", (event) => {
-      if (popover.contains(event.target)) return;
-      const anchor = link.getBoundingClientRect();
-      if (anchor.top !== initialAnchor.top || anchor.left !== initialAnchor.left) {
-        close(popover.contains(document.activeElement));
-      }
-    }, { capture: true, passive: true, signal });
-    window.addEventListener("resize", () => close(popover.contains(document.activeElement)), { signal });
   };
 
-  app.addEventListener("focusin", (event) => {
-    const link = event.target.closest("[data-paper-citation]");
-    if (link) link.setAttribute("aria-haspopup", "dialog");
-  });
+  for (const link of app.querySelectorAll("[data-paper-citation]")) {
+    link.setAttribute("aria-haspopup", "dialog");
+    link.setAttribute("aria-expanded", "false");
+  }
   app.addEventListener("click", (event) => {
     if (!isPlainClick(event)) return;
     const citation = event.target.closest("[data-paper-citation]");

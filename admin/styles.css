@@ -123,12 +123,6 @@ select:focus-visible,
   background: var(--paper);
 }
 
-.language-label {
-  padding: 0 5px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .language-button {
   min-height: 28px;
   padding: 3px 7px;
@@ -147,6 +141,7 @@ select:focus-visible,
 
 .save-state {
   margin-right: auto;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 13px;
 }
@@ -194,6 +189,10 @@ select:focus-visible,
   padding: 42px 0 90px;
 }
 
+.editor :focus {
+  scroll-margin-top: 106px;
+}
+
 .editor-heading {
   margin-bottom: 32px;
 }
@@ -237,33 +236,23 @@ select:focus-visible,
   line-height: 1.55;
 }
 
-.field-grid,
-.localized-field {
+.field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
-.field-grid--single {
-  grid-template-columns: 1fr;
-}
-
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   min-width: 0;
 }
 
-.field + .field,
-.field-grid + .field,
-.field + .field-grid,
-.localized-field + .field,
-.field + .localized-field,
-.localized-field + .localized-field {
+:is(.field, .field-grid) + :is(.field, .field-grid) {
   margin-top: 15px;
 }
 
-.localized-field > .field + .field,
 .field-grid > .field + .field {
   margin-top: 0;
 }
@@ -324,6 +313,7 @@ select:focus-visible,
 
 .list-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -335,15 +325,16 @@ select:focus-visible,
   gap: 8px;
 }
 
-.list-heading h2 {
+.list-heading > :first-child {
   margin-right: auto;
+  overflow-wrap: anywhere;
 }
 
 .item-card {
   overflow: clip;
 }
 
-.item-card[aria-grabbed="true"] {
+.item-card[data-dragging="true"] {
   opacity: 0.55;
 }
 
@@ -386,6 +377,8 @@ select:focus-visible,
 }
 
 .drag-handle {
+  display: inline-grid;
+  place-items: center;
   cursor: grab;
 }
 
@@ -462,6 +455,7 @@ select:focus-visible,
 
 .validation-box {
   margin-bottom: 22px;
+  overflow-wrap: anywhere;
   padding: 14px 16px;
   border: 1px solid #d6aaaa;
   border-radius: 8px;
@@ -532,9 +526,8 @@ select:focus-visible,
   }
 
   .field-grid,
-  .localized-field,
   .media-field {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .media-preview {
@@ -543,5 +536,46 @@ select:focus-visible,
 
   .media-preview img {
     height: 160px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+
+  .admin-toolbar .button {
+    padding-inline: 8px;
+  }
+
+  .language-switcher {
+    justify-self: start;
+  }
+
+  .save-state {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .editor {
+    width: calc(100% - 24px);
+  }
+
+  .panel,
+  .item-body {
+    padding: 12px;
+  }
+
+  .item-toolbar {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .item-title {
+    flex: 1 0 100%;
   }
 }

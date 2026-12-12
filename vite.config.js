@@ -4,7 +4,8 @@ import { defineConfig } from "vite";
 
 import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
 import { readMarkdownImage, readPublicationMarkdown } from "./scripts/publication-markdown.js";
-import { publicationPageSlugs } from "./src/publication-pages.js";
+import { escapeHtml } from "./src/html.js";
+import { findPublicPage, publicHref, publicPages } from "./src/publication-pages.js";
 import {
   renderAppearance,
   renderMaintenancePage,
@@ -14,87 +15,106 @@ import {
 } from "./src/render.js";
 
 const MAINTENANCE_MODE = true;
+const projectRoot = import.meta.dirname;
+const publicRoot = resolve(projectRoot, "public");
+const reloadEvent = "academic-homepage:reload";
+const paperPages = publicPages.filter((page) => page.slug);
 
-const escape = (value) =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;");
+const watchContent = (server) => {
+  server.watcher.add([
+    resolve(projectRoot, "src/content.json"),
+    resolve(projectRoot, "src/papers"),
+  ]);
+  server.watcher.on("all", async (event, file) => {
+    if (!["add", "change", "unlink"].includes(event)) return;
+    const source = relative(projectRoot, file).replaceAll("\\", "/");
+    let pages = publicPages;
+    if (source !== "src/content.json") {
+      if (!/^src\/papers\/[^/]+\.md$/.test(source)) return;
+      pages = paperPages;
+      try {
+        const content = await loadContent();
+        const publications = content.sections.find(({ id }) => id === "publications");
+        pages = publications.items
+          .filter(({ bodyMarkdownPath }) => bodyMarkdownPath === source)
+          .map(({ titleUrl }) => findPublicPage(titleUrl))
+          .filter((page) => page?.slug);
+      } catch {
+        // A partial content edit should still refresh paper previews and surface the error.
+      }
+    }
+    if (pages.length) {
+      server.ws.send(reloadEvent, pages.map(({ pathname }) => pathname));
+    }
+  });
+};
 
-const paperPages = Object.fromEntries(publicationPageSlugs.map((slug) => [
-  slug,
-  resolve(import.meta.dirname, `papars/${slug}/index.html`),
-]));
+const renderReloadListener = (page) => `<script type="module">
+  if (import.meta.hot) {
+    import.meta.hot.on("${reloadEvent}", (paths) => {
+      if (paths.includes(${JSON.stringify(page.pathname)})) window.location.reload();
+    });
+  }
+</script>\n`;
 
-export default defineConfig({
-  base: "./",
-  build: {
-    rollupOptions: {
-      input: {
-        home: resolve(import.meta.dirname, "index.html"),
-        resources: resolve(import.meta.dirname, "resources/index.html"),
-        ...paperPages,
+const renderPage = (page, content, buildTime) => {
+  if (page.slug) {
+    return renderPublicationPage(content, buildTime, page.slug, {
+      readBody: (value) => readPublicationMarkdown(value, projectRoot),
+      onImage: (value) => readMarkdownImage(value, publicRoot),
+    });
+  }
+  return page.name === "resources"
+    ? renderResourcesPage(content, buildTime)
+    : renderSite(content, buildTime);
+};
+
+export default defineConfig(({ command }) => {
+  const building = command === "build";
+  const timestamp = building ? new Date().toISOString() : null;
+  return {
+    base: "./",
+    build: {
+      rollupOptions: {
+        input: Object.fromEntries(publicPages.map(({ name, file }) => [name, resolve(projectRoot, file)])),
       },
     },
-  },
-  plugins: [
-    {
-      name: "render-pages",
-      configureServer(server) {
-        server.watcher.add(resolve(import.meta.dirname, "src/papers"));
-        server.watcher.on("all", (event, file) => {
-          const source = relative(import.meta.dirname, file).replaceAll("\\", "/");
-          if (["add", "change", "unlink"].includes(event) &&
-              source.startsWith("src/papers/") && source.endsWith(".md")) {
-            server.ws.send({ type: "full-reload" });
-          }
-        });
-      },
-      transformIndexHtml: {
-        order: "pre",
-        async handler(html) {
-          const resources = html.includes("<!-- resources-site -->");
-          const home = html.includes("<!-- site -->");
-          const paper = html.match(/<!-- paper-site: ([a-z0-9-]+) -->/);
-          if (!home && !resources && !paper) return html;
-          if (MAINTENANCE_MODE) return renderMaintenancePage();
+    plugins: [
+      {
+        name: "render-pages",
+        configureServer: watchContent,
+        transformIndexHtml: {
+          order: "pre",
+          async handler(html) {
+            const page = publicPages.find(({ marker }) => html.includes(marker));
+            if (!page) return html;
+            if (building && MAINTENANCE_MODE) return renderMaintenancePage();
 
-          const content = await loadContent();
-          const buildTime = new Date().toISOString();
-          const marker = resources
-            ? "<!-- resources-site -->"
-            : paper
-              ? paper[0]
-              : "<!-- site -->";
-          const site = resources
-            ? renderResourcesPage(content, buildTime)
-            : paper
-              ? renderPublicationPage(content, buildTime, paper[1], {
-                readBody: (value) => readPublicationMarkdown(value, import.meta.dirname),
-                onImage: (value) => readMarkdownImage(value, resolve(import.meta.dirname, "public")),
-              })
-              : renderSite(content, buildTime);
-          const prefix = paper ? "../../" : resources ? "../" : "./";
-          const mathStyles = site.body.includes('class="katex"')
-            ? `<link rel="stylesheet" href="${prefix}src/math.css" />\n`
-            : "";
+            const content = await loadContent();
+            const site = renderPage(page, content, timestamp ?? new Date().toISOString());
+            const prefix = page.slug ? "../../" : page.name === "resources" ? "../" : "./";
+            const mathStyles = site.body.includes('class="katex"')
+              ? `<link rel="stylesheet" href="${prefix}src/math.css" />\n`
+              : "";
 
-          return html
-            .replace(
-              /<html[^>]*>/,
-              `<html lang="${site.htmlLang}" data-mode="${site.mode}" data-resolved-mode="${site.mode === "dark" ? "dark" : "light"}">`,
-            )
-            .replaceAll("__TITLE__", () => escape(site.title))
-            .replaceAll("__DESCRIPTION__", () => escape(site.description))
-            .replace("<!-- appearance -->", () => renderAppearance(content.display))
-            .replace("<!-- portrait-preload -->", () =>
-              `<link rel="preload" href="./${escape(content.profile.portrait.sources[0])}" as="image" fetchpriority="high" />`,
-            )
-            .replace(marker, () => site.body)
-            .replace("</head>", () => `${mathStyles}</head>`);
+            return html
+              .replace(
+                /<html[^>]*>/,
+                `<html lang="${site.htmlLang}" data-mode="${site.mode}" data-resolved-mode="${site.mode === "dark" ? "dark" : "light"}">`,
+              )
+              .replaceAll("__TITLE__", () => escapeHtml(site.title))
+              .replaceAll("__DESCRIPTION__", () => escapeHtml(site.description))
+              .replace("<!-- appearance -->", () => renderAppearance(content.display))
+              .replace("<!-- portrait-preload -->", () =>
+                `<link rel="preload" href="${escapeHtml(publicHref(content.profile.portrait.sources[0]))}" as="image" fetchpriority="high" />`,
+              )
+              .replace(page.marker, () => site.body)
+              .replace("</head>", () => `${mathStyles}</head>`)
+              .replace("</body>", () => `${building ? "" : renderReloadListener(page)}</body>`);
+          },
         },
       },
-    },
-    adminServerPlugin(),
-  ],
+      adminServerPlugin(),
+    ],
+  };
 });

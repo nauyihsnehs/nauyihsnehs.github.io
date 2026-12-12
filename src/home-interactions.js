@@ -1,5 +1,5 @@
 import "./app.js";
-import { positionPopover } from "./popover-position.js";
+import { watchPopover } from "./popover-position.js";
 
 const app = document.querySelector("#app");
 const hoverPointer = matchMedia("(hover: hover) and (pointer: fine)");
@@ -9,10 +9,10 @@ const setupContact = (area) => {
   if (!buttons.length) return;
   let trigger;
   let panel;
-  let listeners;
+  let stopWatching;
   const close = (restoreFocus = false) => {
     if (!panel) return;
-    listeners.abort();
+    stopWatching();
     panel.remove();
     trigger.removeAttribute("aria-controls");
     trigger.setAttribute("aria-expanded", "false");
@@ -31,58 +31,41 @@ const setupContact = (area) => {
       anchor.append(panel);
       button.setAttribute("aria-controls", panel.id);
       button.setAttribute("aria-expanded", "true");
-      positionPopover(button, panel);
+      stopWatching = watchPopover(button, panel, close);
       const dismiss = panel.querySelector("[data-contact-close]");
       dismiss.addEventListener("click", () => close(true));
       dismiss.focus({ preventScroll: true });
-      listeners = new AbortController();
-      const { signal } = listeners;
-      document.addEventListener("click", (event) => {
-        if (!anchor.contains(event.target)) close(panel.contains(document.activeElement));
-      }, { signal });
-      document.addEventListener("focusin", (event) => {
-        if (!anchor.contains(event.target)) close();
-      }, { signal });
-      document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          close(true);
-        }
-      }, { signal });
-      const reposition = () => {
-        const rect = button.getBoundingClientRect();
-        if (rect.bottom <= 0 || rect.top >= innerHeight) close(panel.contains(document.activeElement));
-        else positionPopover(button, panel);
-      };
-      window.addEventListener("scroll", reposition, { passive: true, signal });
-      window.addEventListener("resize", reposition, { signal });
     });
     button.disabled = false;
   }
 };
 
+const loadPortrait = (source) => new Promise((resolve) => {
+  const image = new Image();
+  image.decoding = "async";
+  image.onload = async () => {
+    try { await image.decode(); } catch { /* A loaded portrait can still be displayed. */ }
+    resolve(true);
+  };
+  image.onerror = () => resolve(false);
+  image.src = source;
+});
+
 const setupPortrait = (button) => {
   const sources = JSON.parse(button.dataset.portraitSources);
   if (sources.length < 2) return;
+  const portrait = button.querySelector("[data-portrait-image]");
   let pending;
-  const nextPortrait = () => {
-    if (pending) return pending;
-    const index = (Number(button.dataset.portraitIndex) + 1) % sources.length;
-    const image = new Image();
-    image.decoding = "async";
-    pending = new Promise((resolve) => {
-      image.onload = async () => {
-        try { await image.decode(); } catch { /* A loaded portrait can still be displayed. */ }
-        resolve(index);
-      };
-      image.onerror = () => {
-        pending = null;
-        resolve(null);
-      };
-    });
-    image.src = sources[index];
-    return pending;
+  const findNextPortrait = async () => {
+    const current = Number(button.dataset.portraitIndex);
+    for (let offset = 1; offset < sources.length; offset += 1) {
+      const index = (current + offset) % sources.length;
+      if (await loadPortrait(sources[index])) return index;
+    }
+    pending = null;
+    return null;
   };
+  const nextPortrait = () => pending ??= findNextPortrait();
   button.addEventListener("pointerenter", (event) => {
     if (hoverPointer.matches && event.pointerType !== "touch") nextPortrait();
   });
@@ -92,7 +75,7 @@ const setupPortrait = (button) => {
     button.setAttribute("aria-busy", "true");
     const index = await nextPortrait();
     if (index !== null) {
-      button.querySelector("[data-portrait-image]").src = sources[index];
+      portrait.src = sources[index];
       button.dataset.portraitIndex = String(index);
     }
     pending = null;
@@ -115,7 +98,7 @@ const setupMedia = (buttons) => {
     button.removeAttribute("aria-busy");
     if (alternate instanceof HTMLVideoElement) {
       alternate.pause();
-      if (loading) {
+      if (loading || alternate.error) {
         alternate.removeAttribute("src");
         alternate.load();
       }
@@ -152,12 +135,15 @@ const setupMedia = (buttons) => {
         button.disabled = true;
       }
     };
-    alternate.addEventListener("error", () => fail(true), { once: true, signal });
     if (alternate instanceof HTMLVideoElement) {
+      const unusableVideo = () => alternate.error?.code === MediaError.MEDIA_ERR_DECODE ||
+        alternate.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED;
+      alternate.addEventListener("error", () => fail(unusableVideo()), { once: true, signal });
       if (!alternate.hasAttribute("src")) alternate.src = alternate.dataset.src;
       if (alternate.readyState > 0) alternate.currentTime = 0;
-      alternate.play().then(ready, () => fail(false));
+      alternate.play().then(ready, (error) => fail(unusableVideo() || error.name === "NotSupportedError"));
     } else {
+      alternate.addEventListener("error", () => fail(true), { once: true, signal });
       alternate.addEventListener("load", () => {
         alternate.decode().then(ready, () => fail(true));
       }, { once: true, signal });
@@ -190,6 +176,7 @@ const setupMedia = (buttons) => {
   });
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") stop(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  window.addEventListener("pagehide", stop);
   reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) stop(); });
 };
 
@@ -208,3 +195,16 @@ const portrait = app.querySelector("[data-portrait-carousel]");
 if (portrait) setupPortrait(portrait);
 const previews = app.querySelectorAll("[data-swap-media]");
 if (previews.length) setupMedia(previews);
+
+const researchCards = app.querySelectorAll("[data-research-card]");
+if (researchCards.length) {
+  const revealOnFocus = matchMedia("(width > 720px) and (hover: hover) and (pointer: fine)");
+  const updateTabStops = () => {
+    for (const card of researchCards) {
+      if (revealOnFocus.matches) card.tabIndex = 0;
+      else card.removeAttribute("tabindex");
+    }
+  };
+  revealOnFocus.addEventListener("change", updateTabStops);
+  updateTabStops();
+}

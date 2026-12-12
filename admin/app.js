@@ -5,6 +5,7 @@ import {
   setLanguage,
   t,
 } from "./i18n.js";
+import { escapeHtml } from "../src/html.js";
 import { publicationPageSlug } from "../src/publication-pages.js";
 
 const app = document.querySelector("#admin-app");
@@ -23,6 +24,7 @@ const navigation = [
 ];
 
 let content;
+let revision;
 let savedContent;
 let activeView = "basics";
 let dirty = false;
@@ -30,13 +32,6 @@ let saving = false;
 let saveMessage = "所有更改均已保存";
 let validationErrors = [];
 let draggedItem;
-
-const escapeHtml = (value = "") =>
-  String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
 
 const pathParts = (path) => path.split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part));
 
@@ -74,39 +69,50 @@ const toolbarMessage = () => {
 };
 
 const updateToolbar = () => {
-  const state = document.querySelector("[data-save-state]");
-  const save = document.querySelector("[data-action='save']");
+  const state = app.querySelector("[data-save-state]");
+  const save = app.querySelector("[data-action='save']");
   if (state) {
-    state.textContent = toolbarMessage();
+    const message = toolbarMessage();
+    if (state.textContent !== message) state.textContent = message;
     state.dataset.dirty = String(dirty);
   }
   if (save) save.disabled = saving || !dirty || processingImage();
+  app.querySelectorAll("[data-action='preview']").forEach((button) => {
+    if (button.disabled !== saving) button.disabled = saving;
+  });
 };
 
+const field = (label, control, hint = "") => `<label class="field">
+  <span class="field-label">${escapeHtml(t(label))}</span>
+  ${control}
+  ${hint ? `<span class="field-hint">${escapeHtml(t(hint))}</span>` : ""}
+</label>`;
+
 const inputField = (label, path, options = {}) => {
-  const value = valueAt(path) ?? "";
-  return `<label class="field"><span class="field-label">${escapeHtml(t(label))}</span><input class="input" type="${options.type || "text"}" data-path="${escapeHtml(path)}" value="${escapeHtml(value)}" placeholder="${escapeHtml(t(options.placeholder || ""))}" />${options.hint ? `<span class="field-hint">${escapeHtml(t(options.hint))}</span>` : ""}</label>`;
+  const type = options.type === "url" ? 'type="text" inputmode="url"' : `type="${options.type || "text"}"`;
+  const control = `<input class="input" ${type} data-path="${escapeHtml(path)}"
+    value="${escapeHtml(valueAt(path) ?? "")}" placeholder="${escapeHtml(t(options.placeholder || ""))}" />`;
+  return field(label, control, options.hint);
 };
 
 const textField = (label, path, options = {}) => {
   const value = valueAt(path) ?? "";
   const supportsMarkdown = /^(?:profile\.introduction|sections\.\d+\.items\.\d+\.description|resourcePage\.(?:introduction|views\.\d+\.(?:description|items\.\d+\.description)))$/.test(path);
   const hint = options.hint || (supportsMarkdown ? "markdownInlineHint" : "");
-  return `<label class="field"><span class="field-label">${escapeHtml(t(label))}</span><textarea class="textarea" rows="${options.rows || 3}" data-path="${escapeHtml(path)}"${options.list ? ' data-value-kind="list"' : ""} placeholder="${escapeHtml(t(options.placeholder || ""))}">${escapeHtml(options.list ? value.join("\n") : value)}</textarea>${hint ? `<span class="field-hint">${escapeHtml(t(hint))}</span>` : ""}</label>`;
+  const control = `<textarea class="textarea" rows="${options.rows || 3}" data-path="${escapeHtml(path)}"
+    ${options.list ? 'data-value-kind="list"' : ""}>${escapeHtml(options.list ? value.join("\n") : value)}</textarea>`;
+  return field(label, control, hint);
 };
-
-const localizedField = (label, path, options = {}) =>
-  options.textarea ? textField(label, path, options) : inputField(label, path, options);
-
-const localizedListField = (label, path) =>
-  textField(label, path, { list: true, rows: 3, hint: "One item per line" });
 
 const switchField = (label, path) =>
   `<label class="switch-field"><input type="checkbox" data-path="${escapeHtml(path)}"${valueAt(path) ? " checked" : ""} /><span>${escapeHtml(t(label))}</span></label>`;
 
 const selectField = (label, path, choices) => {
   const value = valueAt(path);
-  return `<label class="field"><span class="field-label">${escapeHtml(t(label))}</span><select class="select" data-path="${escapeHtml(path)}">${choices.map(([choice, text]) => `<option value="${escapeHtml(choice)}"${choice === value ? " selected" : ""}>${escapeHtml(t(text))}</option>`).join("")}</select></label>`;
+  const options = choices.map(([choice, text]) =>
+    `<option value="${escapeHtml(choice)}"${choice === value ? " selected" : ""}>${escapeHtml(t(text))}</option>`,
+  );
+  return field(label, `<select class="select" data-path="${escapeHtml(path)}">${options.join("")}</select>`);
 };
 
 const formatBytes = (bytes) => {
@@ -118,6 +124,44 @@ const formatBytes = (bytes) => {
 const errorPath = (error) => {
   const raw = typeof error === "string" ? error.split(":")[0] : error.field || "";
   return raw.replaceAll(/\[(\d+)\]/g, ".$1");
+};
+
+const clearFieldErrors = (path) => {
+  const remaining = validationErrors.filter((error) => {
+    const field = errorPath(error);
+    return field !== path && !field.startsWith(`${path}.`);
+  });
+  if (remaining.length === validationErrors.length) return false;
+  validationErrors = remaining;
+  return true;
+};
+
+const keepValidationError = ({ code }) => code !== "minItems" && code !== "authorInUse";
+
+const explainBlockedDelete = (code, params) => {
+  validationErrors = validationErrors.filter(keepValidationError);
+  validationErrors.push({ code, params });
+  refreshFeedback();
+};
+
+// Keep field diagnostics attached to the original records when their indices change.
+const editList = (path, edit) => {
+  const items = valueAt(path);
+  const before = items.slice();
+  edit(items);
+  if (path === "resourcePage.views") syncResourceSection();
+  validationErrors = validationErrors.filter(keepValidationError).flatMap((error) => {
+    const field = errorPath(error);
+    if (field === path) return [];
+    if (!field.startsWith(`${path}.`)) return [error];
+    const [index, ...suffix] = field.slice(path.length + 1).split(".");
+    const next = items.indexOf(before[index]);
+    if (next < 0) return [];
+    const updated = [path, next, ...suffix].join(".").replaceAll(/\.(\d+)(?=\.|$)/g, "[$1]");
+    return [{ ...error, field: updated }];
+  });
+  markDirty();
+  render();
 };
 
 const viewForPath = (path) => {
@@ -143,13 +187,19 @@ const imagePreview = (value) => {
     value = upload.previous;
     upload = pendingUploads.get(value);
   }
-  return value ? `/${value.replace(/^\.\//, "")}` : "";
+  const path = value?.replace(/^\.\//, "");
+  if (!path || path.startsWith("/") || path.includes("\\") || path.split("/").includes("..")) return "";
+  return `/${path}`;
+};
+
+const previewImageMarkup = (value) => {
+  const preview = imagePreview(value);
+  return preview ? `<img src="${escapeHtml(preview)}" alt="" loading="lazy" decoding="async" />` : escapeHtml(t("暂无图片"));
 };
 
 const mediaField = (label, path) => {
   const value = valueAt(path) ?? "";
   const pending = pendingUploads.get(value);
-  const preview = imagePreview(value);
   const meta = pending?.blob
     ? `${pending.originalWidth} × ${pending.originalHeight} → ${pending.width} × ${pending.height} · ${formatBytes(pending.originalSize)} → ${formatBytes(pending.blob.size)}`
     : pending ? "imageProcessing" : "JPEG、PNG、WebP · 最长边 2000px · WebP 82%";
@@ -160,11 +210,11 @@ const mediaField = (label, path) => {
     ? `<button class="icon-button button--danger" type="button" data-action="cancel-upload" data-target-path="${escapeHtml(path)}">${t("取消待上传")}</button>`
     : "";
   return `<div class="media-field" data-media-label="${escapeHtml(label)}" data-upload-marker="${pending ? escapeHtml(value) : ""}">
-    <div class="media-preview">${preview ? `<img src="${escapeHtml(preview)}" alt="" />` : t("暂无图片")}</div>
+    <div class="media-preview">${previewImageMarkup(value)}</div>
     <div>
-      <label class="field"><span class="field-label">${escapeHtml(t(label))}</span>${control}</label>
+      ${field(label, control)}
       <div class="drop-zone" tabindex="0" role="button" data-media-path="${escapeHtml(path)}">
-        <strong>${t("拖拽图片到这里")}</strong><span>${t("或点击选择文件")}</span>
+        <strong>${t("选择图片")}</strong><span>${t("也可拖拽图片到这里")}</span>
         <span class="media-meta">${escapeHtml(t(meta))}</span>
         <input type="file" accept="image/jpeg,image/png,image/webp" data-file-path="${escapeHtml(path)}" hidden />
       </div>${cancel}
@@ -175,20 +225,55 @@ const mediaField = (label, path) => {
 const panel = (title, body, description = "") =>
   `<section class="panel"><h2 class="panel-title">${escapeHtml(t(title))}</h2>${description ? `<p class="panel-description">${escapeHtml(t(description))}</p>` : ""}${body}</section>`;
 
-const itemTitle = (item, fallback) =>
-  item.title || item.institution || item.name || item.label || item.address || t(fallback);
+const itemTitle = (item) =>
+  item.title || item.institution || item.name || item.label || item.address || item.text;
 
-const itemCard = ({ listPath, index, title, body, min = 0, duplicate = true, removable = true }) =>
-  `<article class="item-card" data-list-path="${escapeHtml(listPath)}" data-index="${index}"><div class="item-toolbar"><strong class="item-title">${escapeHtml(title)}</strong><button class="icon-button" type="button" data-action="move-up" data-list-path="${escapeHtml(listPath)}" data-index="${index}" aria-label="${t("上移")}"${index === 0 ? " disabled" : ""}>↑</button><button class="icon-button" type="button" data-action="move-down" data-list-path="${escapeHtml(listPath)}" data-index="${index}" aria-label="${t("下移")}"${index === valueAt(listPath).length - 1 ? " disabled" : ""}>↓</button><button class="icon-button drag-handle" type="button" draggable="true" data-drag-handle data-list-path="${escapeHtml(listPath)}" data-index="${index}" aria-label="${t("拖拽排序")}">⋮⋮</button>${duplicate ? `<button class="icon-button" type="button" data-action="duplicate" data-list-path="${escapeHtml(listPath)}" data-index="${index}" aria-label="${t("复制")}">⧉</button>` : ""}${removable ? `<button class="icon-button button--danger" type="button" data-action="delete" data-list-path="${escapeHtml(listPath)}" data-index="${index}" data-min="${min}" aria-label="${t("删除")}">×</button>` : ""}</div><div class="item-body">${body}</div></article>`;
+const itemCard = ({ listPath, index, title, body, min = 0, duplicate = true, removable = true }) => {
+  const location = `data-list-path="${escapeHtml(listPath)}" data-index="${index}"`;
+  const action = (name, label, icon, attributes = "", className = "") =>
+    `<button class="icon-button${className}" type="button" data-action="${name}" ${location} aria-label="${escapeHtml(t(label))}"${attributes}>${icon}</button>`;
+  return `<article class="item-card" ${location}>
+    <div class="item-toolbar">
+      <strong class="item-title">${escapeHtml(title)}</strong>
+      ${action("move-up", "上移", "↑", index === 0 ? " disabled" : "")}
+      ${action("move-down", "下移", "↓", index === valueAt(listPath).length - 1 ? " disabled" : "")}
+      <span class="icon-button drag-handle" draggable="true" data-drag-handle ${location} aria-hidden="true">⋮⋮</span>
+      ${duplicate ? action("duplicate", "复制", "⧉") : ""}
+      ${removable ? action("delete", "删除", "×", ` data-min="${min}"`, " button--danger") : ""}
+    </div>
+    <div class="item-body">${body}</div>
+  </article>`;
+};
 
-const listEditor = ({ title, path, template, renderItem, description = "", min = 0, addLabel = "新增" }) => {
+const listEditor = ({
+  title, path, template, fields, description = "", addLabel = "新增", min = 0,
+  duplicate = true, removable = true, label = itemTitle,
+}) => {
   const items = valueAt(path);
-  return `<section class="list-editor"><div class="list-heading"><div><h2>${escapeHtml(t(title))}</h2>${description ? `<p class="panel-description">${escapeHtml(t(description))}</p>` : ""}</div>${template ? `<button class="button" type="button" data-action="add" data-list-path="${escapeHtml(path)}" data-template="${escapeHtml(template)}">${escapeHtml(t(addLabel))}</button>` : ""}</div>${items.length ? items.map((item, index) => renderItem(item, index, min)).join("") : `<div class="empty-state">${t("暂无条目")}</div>`}</section>`;
+  const add = template
+    ? `<button class="button" type="button" data-action="add" data-list-path="${escapeHtml(path)}"
+        data-template="${escapeHtml(template)}">${escapeHtml(t(addLabel))}</button>`
+    : "";
+  const cards = items.map((item, index) => itemCard({
+    listPath: path, index, min, duplicate, removable,
+    title: label(item, index) || `${t(title)} ${index + 1}`,
+    body: fields(`${path}.${index}`, item),
+  }));
+  return `<section class="list-editor">
+    <div class="list-heading">
+      <div>
+        <h2>${escapeHtml(t(title))}</h2>
+        ${description ? `<p class="panel-description">${escapeHtml(t(description))}</p>` : ""}
+      </div>
+      ${add}
+    </div>
+    ${cards.length ? cards.join("") : `<div class="empty-state">${t("暂无条目")}</div>`}
+  </section>`;
 };
 
 const sectionSettings = (id) => {
   const path = sectionPath(id);
-  return panel("栏目设置", `${switchField("显示此栏目", `${path}.enabled`)}${localizedField("栏目标题", `${path}.title`)}`);
+  return panel("栏目设置", `${switchField("显示此栏目", `${path}.enabled`)}${inputField("栏目标题", `${path}.title`)}`);
 };
 
 const motionSourceField = (path) => valueAt(`${path}.type`) === "video"
@@ -202,7 +287,7 @@ const teaserEditor = (path) => {
     ? `<button class="button button--danger" type="button" data-action="remove-motion" data-target-path="${escapeHtml(motionPath)}">${t("移除")}</button>`
     : `<button class="button" type="button" data-action="add-motion" data-target-path="${escapeHtml(motionPath)}" data-poster-path="${escapeHtml(`${path}.poster`)}">${t("添加")}</button>`;
   const fields = motion ? `${selectField("类型", `${motionPath}.type`, [["image", "图片"], ["video", "视频"]])}<div data-motion-source>${motionSourceField(motionPath)}</div>` : "";
-  return `${mediaField("封面图片", `${path}.poster`)}${localizedField("图片替代文本", `${path}.alt`)}<div class="sublist"><div class="list-heading"><h2>${t("动态媒体")}</h2>${action}</div>${fields}</div>`;
+  return `${mediaField("封面图片", `${path}.poster`)}${inputField("图片替代文本", `${path}.alt`)}<div class="sublist"><div class="list-heading"><h2>${t("动态媒体")}</h2>${action}</div>${fields}</div>`;
 };
 
 const templates = {
@@ -223,121 +308,171 @@ const templates = {
 };
 
 const renderBasics = () => {
-  const portraitsPath = "profile.portrait.sources";
-  const portraitList = listEditor({
-    title: "头像轮播",
-    path: portraitsPath,
-    template: "portrait",
-    min: 2,
-    addLabel: "添加头像",
+  const site = panel("站点信息", `
+    ${inputField("页面标题", "site.title")}
+    ${textField("页面描述", "site.description")}`, "用于浏览器标题、搜索摘要和社交分享元数据。");
+  const profile = panel("个人资料", `
+    ${inputField("姓名缩写", "profile.initials")}
+    ${inputField("姓名", "profile.name")}
+    ${inputField("身份与方向", "profile.role")}
+    ${textField("个人简介", "profile.introduction", { rows: 5 })}
+    ${inputField("头像替代文本", "profile.portrait.alt")}`);
+  const portraits = listEditor({
+    title: "头像轮播", path: "profile.portrait.sources", template: "portrait",
+    min: 2, duplicate: false, addLabel: "添加头像",
     description: "至少保留两张图片。新增后请立即拖拽上传或填写已有路径。",
-    renderItem: (_item, index, min) => itemCard({ listPath: portraitsPath, index, min, duplicate: false, title: `${t("头像")} ${index + 1}`, body: mediaField("图片", `${portraitsPath}.${index}`) }),
+    label: (_item, index) => `${t("头像")} ${index + 1}`,
+    fields: (path) => mediaField("图片", path),
   });
   const sections = listEditor({
-    title: "首页栏目顺序",
-    path: "sections",
-    renderItem: (section, index) => itemCard({ listPath: "sections", index, title: section.title, duplicate: false, removable: false, body: `${switchField("显示栏目", `sections.${index}.enabled`)}${localizedField("栏目标题", `sections.${index}.title`)}` }),
+    title: "首页栏目顺序", path: "sections", duplicate: false, removable: false,
+    fields: (path) => switchField("显示栏目", `${path}.enabled`) + inputField("栏目标题", `${path}.title`),
   });
-  return `${panel("站点信息", `${localizedField("页面标题", "site.title")}${localizedField("页面描述", "site.description", { textarea: true })}`, "用于浏览器标题、搜索摘要和社交分享元数据。")}${panel("个人资料", `${inputField("姓名缩写", "profile.initials")}${localizedField("姓名", "profile.name")}${localizedField("身份与方向", "profile.role")}${localizedField("个人简介", "profile.introduction", { textarea: true, rows: 5 })}${localizedField("头像替代文本", "profile.portrait.alt")}`)}${portraitList}${sections}`;
+  return site + profile + portraits + sections;
 };
+
+const urlField = (label, path) => inputField(label, path, { type: "url" });
+const linkFields = (path) => `<div class="field-grid">
+  ${inputField("名称", `${path}.label`)}
+  ${urlField("链接", `${path}.href`)}
+</div>`;
 
 const renderContact = () => {
   const base = sectionPath("contact");
-  const emails = listEditor({ title: "邮箱", path: `${base}.emails`, template: "email", renderItem: (item, index) => { const path = `${base}.emails.${index}`; return itemCard({ listPath: `${base}.emails`, index, title: item.address, body: `${switchField("显示", `${path}.enabled`)}<div class="field-grid">${selectField("类型", `${path}.type`, [["education", "教育邮箱"], ["personal", "个人邮箱"]])}${inputField("地址", `${path}.address`, { type: "email" })}</div>${mediaField("图标", `${path}.icon`)}` }); } });
-  const academic = listEditor({ title: "学术链接", path: `${base}.academicLinks`, template: "academicLink", renderItem: (item, index) => { const path = `${base}.academicLinks.${index}`; return itemCard({ listPath: `${base}.academicLinks`, index, title: item.label, body: `${switchField("显示", `${path}.enabled`)}<div class="field-grid">${inputField("名称", `${path}.label`)}${inputField("链接", `${path}.href`, { type: "url" })}</div>${mediaField("图标", `${path}.icon`)}` }); } });
-  const social = listEditor({ title: "社交链接", path: `${base}.socialLinks`, template: "socialLink", renderItem: (item, index) => { const path = `${base}.socialLinks.${index}`; return itemCard({ listPath: `${base}.socialLinks`, index, title: item.label, body: `${switchField("显示", `${path}.enabled`)}<div class="field-grid">${inputField("名称", `${path}.label`)}${inputField("链接", `${path}.href`, { type: "url" })}${inputField("账号", `${path}.account`)}${inputField("平台标识", `${path}.platform`)}</div>${mediaField("图标", `${path}.icon`)}${mediaField("二维码（可选）", `${path}.qr`)}${localizedField("二维码替代文本", `${path}.qrAlt`)}` }); } });
-  return `${sectionSettings("contact")}${emails}${academic}${social}`;
+  const emails = listEditor({
+    title: "邮箱", path: `${base}.emails`, template: "email",
+    fields: (path) => `
+      ${switchField("显示", `${path}.enabled`)}
+      <div class="field-grid">
+        ${selectField("类型", `${path}.type`, [["education", "教育邮箱"], ["personal", "个人邮箱"]])}
+        ${inputField("地址", `${path}.address`, { type: "email" })}
+      </div>
+      ${mediaField("图标", `${path}.icon`)}`,
+  });
+  const academic = listEditor({
+    title: "学术链接", path: `${base}.academicLinks`, template: "academicLink",
+    fields: (path) => `
+      ${switchField("显示", `${path}.enabled`)}
+      ${linkFields(path)}
+      ${mediaField("图标", `${path}.icon`)}`,
+  });
+  const social = listEditor({
+    title: "社交链接", path: `${base}.socialLinks`, template: "socialLink",
+    fields: (path) => `
+      ${switchField("显示", `${path}.enabled`)}
+      ${linkFields(path)}
+      <div class="field-grid">
+        ${inputField("账号", `${path}.account`)}
+        ${inputField("平台标识", `${path}.platform`)}
+      </div>
+      ${mediaField("图标", `${path}.icon`)}
+      ${mediaField("二维码（可选）", `${path}.qr`)}
+      ${inputField("二维码替代文本", `${path}.qrAlt`)}`,
+  });
+  return sectionSettings("contact") + emails + academic + social;
 };
 
-const renderResearch = () => {
-  const path = `${sectionPath("research")}.items`;
-  return `${sectionSettings("research")}${listEditor({ title: "研究方向", path, template: "research", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `${t("研究方向")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}${localizedField("标题", `${itemPath}.title`)}${localizedField("简介", `${itemPath}.description`, { textarea: true })}${localizedListField("关键词", `${itemPath}.keywords`)}${mediaField("配图", `${itemPath}.image.src`)}${localizedField("配图替代文本", `${itemPath}.image.alt`)}` }); } })}`;
-};
-
-const authorChoices = () => [
-  ["", "请选择作者"],
-  ...content.authors.map(({ id, name }) => [id, name]),
-];
-
-const authorName = (id) =>
-  content.authors.find((author) => author.id === id)?.name || id || t("未选择作者");
-
-const renderAuthorDirectory = () =>
-  listEditor({
-    title: "合作作者库",
-    path: "authors",
-    template: "author",
-    min: 1,
-    addLabel: "添加作者",
-    description: "统一维护作者姓名和个人主页。论文只引用这里的作者，修改一次即可同步到所有论文。",
-    renderItem: (item, index, min) =>
-      itemCard({
-        listPath: "authors",
-        index,
-        min,
-        title: item.name,
-        body: `<div class="field-grid">${inputField("姓名", `authors.${index}.name`)}${inputField("主页链接", `authors.${index}.href`, { type: "url" })}</div>`,
-      }),
+const sectionList = (section, title, template, fields) =>
+  sectionSettings(section) + listEditor({
+    title, template, path: `${sectionPath(section)}.items`,
+    fields: (path, item) => switchField("显示", `${path}.enabled`) + fields(path, item),
   });
 
-const renderPublicationAuthors = (path) =>
-  listEditor({
-    title: "作者顺序",
-    path,
-    template: "publicationAuthor",
-    min: 1,
-    addLabel: "添加作者",
+const renderResearch = () => sectionList("research", "研究方向", "research", (path) => `
+  ${inputField("标题", `${path}.title`)}
+  ${textField("简介", `${path}.description`)}
+  ${textField("关键词", `${path}.keywords`, { list: true, hint: "每行一项" })}
+  ${mediaField("配图", `${path}.image.src`)}
+  ${inputField("配图替代文本", `${path}.image.alt`)}`);
+
+const renderAuthorDirectory = () => listEditor({
+  title: "合作作者库", path: "authors", template: "author", min: 1, addLabel: "添加作者",
+  description: "统一维护作者姓名和个人主页。论文只引用这里的作者，修改一次即可同步到所有论文。",
+  fields: (path) => `<div class="field-grid">
+    ${inputField("姓名", `${path}.name`)}
+    ${urlField("主页链接", `${path}.href`)}
+  </div>`,
+});
+
+const renderPublicationAuthors = (path) => {
+  const choices = [["", "请选择作者"], ...content.authors.map(({ id, name }) => [id, name])];
+  return listEditor({
+    title: "作者顺序", path, template: "publicationAuthor", min: 1, addLabel: "添加作者",
     description: "从合作作者库选择作者；姓名和主页请到“合作作者库”统一修改。",
-    renderItem: (item, index, min) => {
-      const itemPath = `${path}.${index}`;
-      return itemCard({
-        listPath: path,
-        index,
-        min,
-        title: authorName(item.authorId),
-        body: `${selectField("作者", `${itemPath}.authorId`, authorChoices())}${switchField("共同第一作者", `${itemPath}.coFirst`)}`,
-      });
-    },
+    label: ({ authorId }) => content.authors.find(({ id }) => id === authorId)?.name || authorId || t("未选择作者"),
+    fields: (path) => selectField("作者", `${path}.authorId`, choices) + switchField("共同第一作者", `${path}.coFirst`),
   });
-const renderLinks = (path) => listEditor({ title: "相关链接", path, template: "link", addLabel: "添加链接", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: item.label, body: `<div class="field-grid">${inputField("名称", `${itemPath}.label`)}${inputField("链接", `${itemPath}.href`, { type: "url" })}</div>` }); } });
+};
 
 const publicationBodyEditor = (item, path) => {
   const slug = publicationPageSlug(item.titleUrl);
-  return `<div class="sublist" data-publication-body><h2 class="panel-title">${escapeHtml(t("论文正文"))}</h2>${inputField("Markdown 文件路径（可选）", `${path}.bodyMarkdownPath`, { placeholder: `src/papers/${slug || "paper"}.md`, hint: "paperMarkdownHint" })}${slug ? `<button class="button" type="button" data-action="preview" data-preview-path="/papars/${slug}/">${escapeHtml(t("预览项目页"))}</button>` : `<p class="panel-description">${escapeHtml(t("paperProjectHint"))}</p>`}</div>`;
+  const preview = slug
+    ? `<button class="button" type="button" data-action="preview" data-preview-path="/papars/${slug}/">${escapeHtml(t("预览项目页"))}</button>`
+    : `<p class="panel-description">${escapeHtml(t("paperProjectHint"))}</p>`;
+  return `<div class="sublist" data-publication-body>
+    <h2 class="panel-title">${escapeHtml(t("论文正文"))}</h2>
+    ${inputField("Markdown 文件路径（可选）", `${path}.bodyMarkdownPath`, {
+      placeholder: `src/papers/${slug || "paper"}.md`, hint: "paperMarkdownHint",
+    })}
+    ${preview}
+  </div>`;
 };
 
-const renderPublications = () => {
-  const path = `${sectionPath("publications")}.items`;
-  return `${sectionSettings("publications")}${listEditor({ title: "论文列表", path, template: "publication", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `${t("论文")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("发表简称", `${itemPath}.venueShort`)}${inputField("年份", `${itemPath}.year`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}</div>${localizedField("标题", `${itemPath}.title`)}${localizedField("发表场所", `${itemPath}.venue`)}${localizedField("说明", `${itemPath}.note`)}${publicationBodyEditor(item, itemPath)}<div class="sublist">${renderPublicationAuthors(`${itemPath}.authors`)}</div><div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">${t("预览媒体")}</h2>${teaserEditor(`${itemPath}.teaser`)}</div>` }); } })}`;
+const relatedMaterials = (path) => {
+  const links = listEditor({
+    title: "相关链接", path: `${path}.links`, template: "link", addLabel: "添加链接", fields: linkFields,
+  });
+  return `<div class="sublist">${links}</div>
+    <div class="sublist">
+      <h2 class="panel-title">${t("预览媒体")}</h2>
+      ${teaserEditor(`${path}.teaser`)}
+    </div>`;
 };
 
-const renderEducation = () => {
-  const path = `${sectionPath("education")}.items`;
-  return `${sectionSettings("education")}${listEditor({ title: "教育经历", path, template: "education", renderItem: (item, index) => { const itemPath = `${path}.${index}`; const highlights = listEditor({ title: "经历亮点", path: `${itemPath}.highlights`, template: "highlight", renderItem: (highlight, highlightIndex) => { const highlightPath = `${itemPath}.highlights.${highlightIndex}`; return itemCard({ listPath: `${itemPath}.highlights`, index: highlightIndex, title: itemTitle(highlight.text, `${t("亮点")} ${highlightIndex + 1}`), body: `${localizedField("内容", `${highlightPath}.text`)}${inputField("链接", `${highlightPath}.href`, { type: "url" })}` }); } }); return itemCard({ listPath: path, index, title: itemTitle(item, `${t("教育经历")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}<div class="field-grid">${inputField("开始年月", `${itemPath}.startDate`, { placeholder: "YYYY-MM" })}${inputField("结束年月", `${itemPath}.endDate`, { placeholder: "YYYY-MM" })}</div>${localizedField("学校", `${itemPath}.institution`)}${localizedField("学位", `${itemPath}.degree`)}${localizedField("学院", `${itemPath}.detail`)}${inputField("学校链接", `${itemPath}.institutionUrl`, { type: "url" })}${mediaField("学校标志", `${itemPath}.logo`)}${localizedField("标志替代文本", `${itemPath}.logoAlt`)}<div class="sublist">${highlights}</div>` }); } })}`;
-};
+const renderPublications = () => sectionList("publications", "论文列表", "publication", (path, item) => `
+  <div class="field-grid">
+    ${inputField("发表简称", `${path}.venueShort`)}
+    ${inputField("年份", `${path}.year`)}
+  </div>
+  ${urlField("标题链接", `${path}.titleUrl`)}
+  ${inputField("标题", `${path}.title`)}
+  ${inputField("发表场所", `${path}.venue`)}
+  ${inputField("说明", `${path}.note`)}
+  ${publicationBodyEditor(item, path)}
+  <div class="sublist">${renderPublicationAuthors(`${path}.authors`)}</div>
+  ${relatedMaterials(path)}`);
 
-const renderProjects = () => {
-  const path = `${sectionPath("projects")}.items`;
-  return `${sectionSettings("projects")}${listEditor({ title: "项目列表", path, template: "project", renderItem: (item, index) => { const itemPath = `${path}.${index}`; return itemCard({ listPath: path, index, title: itemTitle(item, `${t("项目")} ${index + 1}`), body: `${switchField("显示", `${itemPath}.enabled`)}${localizedField("标题", `${itemPath}.title`)}${inputField("标题链接", `${itemPath}.titleUrl`, { type: "url" })}${localizedField("简介", `${itemPath}.description`, { textarea: true })}<div class="sublist">${renderLinks(`${itemPath}.links`)}</div><div class="sublist"><h2 class="panel-title">${t("预览媒体")}</h2>${teaserEditor(`${itemPath}.teaser`)}</div>` }); } })}`;
-};
+const renderEducation = () => sectionList("education", "教育经历", "education", (path) => {
+  const highlights = listEditor({
+    title: "经历亮点", path: `${path}.highlights`, template: "highlight",
+    fields: (path) => inputField("内容", `${path}.text`) + urlField("链接", `${path}.href`),
+  });
+  return `<div class="field-grid">
+      ${inputField("开始年月", `${path}.startDate`, { placeholder: "YYYY-MM" })}
+      ${inputField("结束年月", `${path}.endDate`, { placeholder: "YYYY-MM" })}
+    </div>
+    ${inputField("学校", `${path}.institution`)}
+    ${inputField("学位", `${path}.degree`)}
+    ${inputField("学院", `${path}.detail`)}
+    ${urlField("学校链接", `${path}.institutionUrl`)}
+    ${mediaField("学校标志", `${path}.logo`)}
+    ${inputField("标志替代文本", `${path}.logoAlt`)}
+    <div class="sublist">${highlights}</div>`;
+});
+
+const renderProjects = () => sectionList("projects", "项目列表", "project", (path) => `
+  ${inputField("标题", `${path}.title`)}
+  ${urlField("标题链接", `${path}.titleUrl`)}
+  ${textField("简介", `${path}.description`)}
+  ${relatedMaterials(path)}`);
 
 const syncResourceSection = () => {
   const resourceSection = content.sections.find((section) => section.id === "resources");
   resourceSection.items = content.resourcePage.views.map(({ id, enabled, title }) => ({
     id,
     enabled,
-    title: structuredClone(title),
+    title,
   }));
-};
-
-const updateAuthorReferences = (from, to) => {
-  if (!from || from === to) return;
-  const publications = content.sections.find((section) => section.id === "publications");
-  publications?.items?.forEach((item) => {
-    item.authors?.forEach((author) => {
-      if (author.authorId === from) author.authorId = to;
-    });
-  });
 };
 
 const authorReferences = (id) => {
@@ -347,14 +482,42 @@ const authorReferences = (id) => {
     .map((item) => item.title || item.id) || [];
 };
 
+const resourceEntries = (path) => listEditor({
+  title: "分类条目", path, template: "resourceItem", min: 1, addLabel: "新增资源",
+  fields: (path) => `
+    ${switchField("显示", `${path}.enabled`)}
+    ${inputField("标题", `${path}.title`)}
+    ${textField("简介", `${path}.description`)}
+    ${urlField("链接", `${path}.href`)}`,
+});
+
 const renderResources = () => {
-  const path = "resourcePage.views";
-  const page = panel("资源页面", `${localizedField("页面标题", "resourcePage.title")}${localizedField("浏览器标题", "resourcePage.metaTitle")}${localizedField("页面描述", "resourcePage.description", { textarea: true })}${localizedField("页面介绍", "resourcePage.introduction", { textarea: true })}`, "资源分类与首页资源卡片由下方统一管理。")
-  const views = listEditor({ title: "资源分类", path, template: "resourceView", min: 1, addLabel: "新增分类", renderItem: (view, index, min) => { const itemPath = `${path}.${index}`; const entries = listEditor({ title: "分类条目", path: `${itemPath}.items`, template: "resourceItem", min: 1, addLabel: "新增资源", renderItem: (item, itemIndex, itemMin) => { const entryPath = `${itemPath}.items.${itemIndex}`; return itemCard({ listPath: `${itemPath}.items`, index: itemIndex, min: itemMin, title: itemTitle(item, `${t("资源")} ${itemIndex + 1}`), body: `${switchField("显示", `${entryPath}.enabled`)}${localizedField("标题", `${entryPath}.title`)}${localizedField("简介", `${entryPath}.description`, { textarea: true })}${inputField("链接", `${entryPath}.href`, { type: "url" })}` }); } }); return itemCard({ listPath: path, index, min, title: itemTitle(view, `${t("分类")} ${index + 1}`), body: `${switchField("显示分类", `${itemPath}.enabled`)}${localizedField("分类标题", `${itemPath}.title`)}${localizedField("分类简介", `${itemPath}.description`, { textarea: true })}<div class="sublist">${entries}</div>` }); } });
-  return `${sectionSettings("resources")}${page}${views}`;
+  const page = panel("资源页面", `
+    ${inputField("页面标题", "resourcePage.title")}
+    ${inputField("浏览器标题", "resourcePage.metaTitle")}
+    ${textField("页面描述", "resourcePage.description")}
+    ${textField("页面介绍", "resourcePage.introduction")}`, "资源分类与首页资源卡片由下方统一管理。");
+  const views = listEditor({
+    title: "资源分类", path: "resourcePage.views", template: "resourceView", min: 1, addLabel: "新增分类",
+    fields: (path) => `
+      ${switchField("显示分类", `${path}.enabled`)}
+      ${inputField("分类标题", `${path}.title`)}
+      ${textField("分类简介", `${path}.description`)}
+      <div class="sublist">${resourceEntries(`${path}.items`)}</div>`,
+  });
+  return sectionSettings("resources") + page + views;
 };
 
-const renderers = { basics: renderBasics, contact: renderContact, research: renderResearch, publications: renderPublications, authors: renderAuthorDirectory, education: renderEducation, projects: renderProjects, resources: renderResources };
+const renderers = {
+  basics: renderBasics,
+  contact: renderContact,
+  research: renderResearch,
+  publications: renderPublications,
+  authors: renderAuthorDirectory,
+  education: renderEducation,
+  projects: renderProjects,
+  resources: renderResources,
+};
 
 const validationMarkup = () => validationErrors.length
   ? `<div class="validation-box" role="alert"><strong>${escapeHtml(t("无法保存，请检查："))}</strong><ul>${validationErrors.map((error) => `<li>${validationItem(error)}</li>`).join("")}</ul></div>`
@@ -366,11 +529,49 @@ const refreshFeedback = () => {
   if (feedback) feedback.innerHTML = validationMarkup();
 };
 
+const findControl = (selector, properties) =>
+  [...app.querySelectorAll(selector)].find((node) =>
+    Object.entries(properties).every(([key, value]) => node.dataset[key] === String(value)),
+  );
+
+const focusCardAction = (listPath, index, action) => {
+  const card = findControl(".item-card", { listPath, index });
+  const toolbar = card?.querySelector(".item-toolbar");
+  const button = action && (toolbar?.querySelector(`[data-action="${action}"]:not(:disabled)`) ||
+    toolbar?.querySelector("[data-action]:not(:disabled)"));
+  (button || card?.querySelector("[data-path]:not(:disabled), [data-media-path]") ||
+    findControl("[data-action='add']", { listPath }) || app.querySelector(".editor-heading h1"))?.focus();
+};
+
 const render = () => {
   pruneUploads();
   const currentLabel = t(navigation.find(([id]) => id === activeView)[1]);
   const language = getLanguage();
-  app.innerHTML = `<div class="admin-shell"><aside class="admin-sidebar"><p class="admin-brand">${escapeHtml(t("本地内容管理"))}</p><nav class="admin-nav" aria-label="${escapeHtml(t("内容分区"))}">${navigation.map(([id, label]) => `<button class="nav-button" type="button" data-view="${id}"${id === activeView ? ' aria-current="page"' : ""}>${escapeHtml(t(label))}</button>`).join("")}</nav></aside><main class="admin-workspace"><header class="admin-toolbar"><div class="language-switcher" role="group" aria-label="${escapeHtml(t("language"))}"><span class="language-label">${escapeHtml(t("language"))}</span><button class="language-button" type="button" data-admin-language="en" aria-pressed="${language === "en"}">${escapeHtml(t("english"))}</button><button class="language-button" type="button" data-admin-language="zh" aria-pressed="${language === "zh"}">${escapeHtml(t("chinese"))}</button></div><span class="save-state" data-save-state data-dirty="${dirty}">${escapeHtml(toolbarMessage())}</span><button class="button" type="button" data-action="preview">${escapeHtml(t("预览"))}</button><button class="button button--primary" type="button" data-action="save"${saving || !dirty || processingImage() ? " disabled" : ""}>${escapeHtml(t("保存"))}</button></header><div class="editor"><div class="editor-heading"><h1>${escapeHtml(currentLabel)}</h1><p>${escapeHtml(t("修改会先保留在当前页面，点击保存后才写入本地文件。"))}</p></div><div data-validation>${validationMarkup()}</div>${renderers[activeView]()}</div></main></div>`;
+  app.innerHTML = `<div class="admin-shell">
+    <aside class="admin-sidebar">
+      <p class="admin-brand">${escapeHtml(t("本地内容管理"))}</p>
+      <nav class="admin-nav" aria-label="${escapeHtml(t("内容分区"))}">
+        ${navigation.map(([id, label]) => `<button class="nav-button" type="button" data-view="${id}"${id === activeView ? ' aria-current="page"' : ""}>${escapeHtml(t(label))}</button>`).join("")}
+      </nav>
+    </aside>
+    <main class="admin-workspace">
+      <header class="admin-toolbar">
+        <div class="language-switcher" role="group" aria-label="${escapeHtml(t("language"))}">
+          <button class="language-button" type="button" data-admin-language="en" lang="en" aria-pressed="${language === "en"}">${escapeHtml(t("english"))}</button>
+          <button class="language-button" type="button" data-admin-language="zh" lang="zh-CN" aria-pressed="${language === "zh"}">${escapeHtml(t("chinese"))}</button>
+        </div>
+        <span class="save-state" role="status" tabindex="-1" data-save-state data-dirty="${dirty}">${escapeHtml(toolbarMessage())}</span>
+        <button class="button" type="button" data-action="preview">${escapeHtml(t("previewSaved"))}</button>
+        <button class="button button--primary" type="button" data-action="save">${escapeHtml(t("保存"))}</button>
+      </header>
+      <div class="editor">
+        <div class="editor-heading"><h1 tabindex="-1">${escapeHtml(currentLabel)}</h1><p>${escapeHtml(t("修改会先保留在当前页面，点击保存后才写入本地文件。"))}</p></div>
+        <div data-validation>${validationMarkup()}</div>
+        ${renderers[activeView]()}
+      </div>
+    </main>
+  </div>`;
+  updateToolbar();
 };
 
 const hasMarker = (value, marker) => {
@@ -439,8 +640,17 @@ const updateDirtyFromContent = () => {
   saveMessage = dirty ? "有未保存的更改" : "已保存";
 };
 
+const readSavedContent = async () => {
+  const response = await fetch("/__admin/content");
+  const result = await response.json();
+  if (!response.ok) throw adminError(result.error || "localAdminRequestFailed");
+  return result;
+};
+
 const save = async () => {
   if (saving || !dirty || processingImage()) return;
+  const saveButton = app.querySelector("[data-action='save']");
+  const saveFocused = document.activeElement === saveButton;
   saving = true;
   validationErrors = [];
   syncResourceSection();
@@ -450,6 +660,10 @@ const save = async () => {
   for (const [, upload] of uploads) upload.saving = true;
   refreshFeedback();
   try {
+    // Avoid uploading new files for an already stale draft. PUT rechecks on disk.
+    if (uploads.some(([, upload]) => !upload.path) && (await readSavedContent()).revision !== revision) {
+      throw adminError("contentConflict");
+    }
     for (const [marker, upload] of uploads) {
       if (!upload.path) {
         const response = await fetch(`/__admin/assets?name=${encodeURIComponent(upload.name)}`, {
@@ -466,13 +680,14 @@ const save = async () => {
     const response = await fetch("/__admin/content", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: snapshot }),
+      body: JSON.stringify({ content: snapshot, baseRevision: revision }),
     });
     const result = await response.json();
     if (!response.ok) {
       if (JSON.stringify(content) === submittedDraft) validationErrors = result.errors || [];
       throw adminError(result.error || "saveFailed");
     }
+    revision = result.revision;
     for (const [marker, upload] of uploads) replaceDraftMarker(marker, upload.path);
     savedContent = JSON.stringify(snapshot);
     updateDirtyFromContent();
@@ -487,6 +702,10 @@ const save = async () => {
     saving = false;
     pruneUploads();
     refreshFeedback();
+    if (saveFocused && [document.body, saveButton].includes(document.activeElement)) {
+      const focusTarget = saveButton.disabled ? app.querySelector("[data-save-state]") : saveButton;
+      focusTarget?.focus({ preventScroll: true });
+    }
   }
 };
 
@@ -517,7 +736,7 @@ const selectImage = async (file, path) => {
   const upload = { name: file.name, previous: valueAt(path) ?? "" };
   pendingUploads.set(marker, upload);
   setAt(path, marker);
-  validationErrors = [];
+  clearFieldErrors(path);
   markDirty();
   refreshMediaFields(new Set([marker]));
   refreshFeedback();
@@ -534,9 +753,12 @@ const selectImage = async (file, path) => {
   } catch (error) {
     if (!pendingUploads.has(marker)) return;
     const visible = hasMarker(content, marker);
+    const field = valueAt(path) === marker ? path : undefined;
     replaceDraftMarker(marker, upload.previous);
     updateDirtyFromContent();
-    if (visible) validationErrors = [{ code: typeof error.code === "string" ? error.code : "webpCreate", params: error.params }];
+    if (visible) {
+      validationErrors.push({ field, code: typeof error.code === "string" ? error.code : "webpCreate", params: error.params });
+    }
   } finally {
     pruneUploads();
     refreshMediaFields(new Set([marker]));
@@ -544,13 +766,10 @@ const selectImage = async (file, path) => {
   }
 };
 
-const moveItem = (path, from, to) => {
-  const items = valueAt(path);
-  if (to < 0 || to >= items.length || from === to) return;
-  items.splice(to, 0, items.splice(from, 1)[0]);
-  if (path === "resourcePage.views") syncResourceSection();
-  markDirty();
-  render();
+const moveItem = (path, from, to, action) => {
+  if (to < 0 || to >= valueAt(path).length || from === to) return;
+  editList(path, (items) => items.splice(to, 0, items.splice(from, 1)[0]));
+  if (action) focusCardAction(path, to, action);
 };
 
 const matchingCard = (target, path) => {
@@ -581,42 +800,44 @@ app.addEventListener("input", (event) => {
     }
     control.closest(".sublist").querySelector("[data-motion-source]").innerHTML = motionSourceField(path);
   }
-  if (/^authors\.\d+\.id$/.test(control.dataset.path)) {
-    updateAuthorReferences(previousValue, value);
-  }
-  if (control.dataset.path.startsWith("resourcePage.views.")) syncResourceSection();
+  if (/^resourcePage\.views\.\d+\.(title|enabled)$/.test(control.dataset.path)) syncResourceSection();
   if (control.dataset.path.endsWith(".titleUrl")) {
     const editor = control.closest(".item-card")?.querySelector("[data-publication-body]");
     if (editor) {
       const path = control.dataset.path.slice(0, -".titleUrl".length);
       editor.outerHTML = publicationBodyEditor(valueAt(path), path);
+      if (saving) updateToolbar();
     }
   }
-  if (validationErrors.length) {
-    validationErrors = [];
-    refreshFeedback();
-  }
+  if (clearFieldErrors(control.dataset.path)) refreshFeedback();
   markDirty();
 });
 
 app.addEventListener("change", (event) => {
   const fileInput = event.target.closest("[data-file-path]");
-  if (!fileInput?.files?.[0]) return;
-  selectImage(fileInput.files[0], fileInput.dataset.filePath);
+  if (fileInput?.files?.[0]) {
+    selectImage(fileInput.files[0], fileInput.dataset.filePath);
+    return;
+  }
+  const control = event.target.closest("[data-path]");
+  const preview = control?.closest("[data-media-label]")?.querySelector(".media-preview");
+  if (preview) preview.innerHTML = previewImageMarkup(valueAt(control.dataset.path));
 });
 
 app.addEventListener("click", (event) => {
   const languageButton = event.target.closest("[data-admin-language]");
   if (languageButton) {
-    setLanguage(languageButton.dataset.adminLanguage);
+    const adminLanguage = languageButton.dataset.adminLanguage;
+    setLanguage(adminLanguage);
     render();
+    findControl("[data-admin-language]", { adminLanguage })?.focus({ preventScroll: true });
     return;
   }
   const view = event.target.closest("[data-view]");
   if (view) {
     activeView = view.dataset.view;
-    validationErrors = [];
     render();
+    findControl("[data-view]", { view: activeView })?.focus();
     return;
   }
   const dropZone = event.target.closest("[data-media-path]");
@@ -632,7 +853,7 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "preview") {
-    if ((dirty || saving) && !confirm(t("previewConfirm"))) return;
+    if (saving || (dirty && !confirm(t("previewConfirm")))) return;
     window.open(button.dataset.previewPath || "/", "_blank", "noopener");
     return;
   }
@@ -640,14 +861,15 @@ app.addEventListener("click", (event) => {
     activeView = viewForPath(button.dataset.errorPath);
     const path = button.dataset.errorPath;
     render();
-    requestAnimationFrame(() => {
-      const control = [...app.querySelectorAll("[data-path]")].find(
-        (node) => node.dataset.path === path || node.dataset.path.startsWith(`${path}.`),
-      );
-      control?.closest("details")?.setAttribute("open", "");
-      control?.focus();
-      control?.scrollIntoView({ block: "center", behavior: "smooth" });
-    });
+    const controls = [...app.querySelectorAll("[data-path], [data-media-path]")];
+    const controlPath = (node) => node.dataset.path || node.dataset.mediaPath;
+    const target = controls.find((node) => controlPath(node) === path) ||
+      controls.find((node) => controlPath(node).startsWith(`${path}.`)) ||
+      controls.find((node) => path.startsWith(`${controlPath(node)}.`)) ||
+      app.querySelector(".editor-heading h1");
+    target?.closest("details")?.setAttribute("open", "");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
     return;
   }
   if (action === "cancel-upload") {
@@ -656,6 +878,7 @@ app.addEventListener("click", (event) => {
     const upload = pendingUploads.get(marker);
     if (!upload) return;
     setAt(path, upload.previous);
+    clearFieldErrors(path);
     pruneUploads();
     updateDirtyFromContent();
     refreshMediaFields(new Set([marker]));
@@ -663,28 +886,31 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "add-motion") {
-    setAt(button.dataset.targetPath, { type: "image", src: valueAt(button.dataset.posterPath) });
+    const targetPath = button.dataset.targetPath;
+    setAt(targetPath, { type: "image", src: valueAt(button.dataset.posterPath) });
     markDirty();
     render();
+    findControl("[data-path]", { path: `${targetPath}.type` })?.focus();
     return;
   }
   if (action === "remove-motion") {
-    const parts = pathParts(button.dataset.targetPath);
+    const targetPath = button.dataset.targetPath;
+    const parts = pathParts(targetPath);
     const last = parts.pop();
     const parent = parts.reduce((value, part) => value[part], content);
     delete parent[last];
+    clearFieldErrors(targetPath);
     markDirty();
     render();
+    findControl("[data-action='add-motion']", { targetPath })?.focus();
     return;
   }
   const listPath = button.dataset.listPath;
   const items = valueAt(listPath);
   const index = Number(button.dataset.index);
   if (action === "add") {
-    items.push(templates[button.dataset.template]());
-    if (listPath === "resourcePage.views") syncResourceSection();
-    markDirty();
-    render();
+    editList(listPath, (items) => items.push(templates[button.dataset.template]()));
+    focusCardAction(listPath, items.length - 1);
     return;
   }
   if (action === "duplicate") {
@@ -700,41 +926,29 @@ app.addEventListener("click", (event) => {
         }
       }
     }
-    items.splice(index + 1, 0, copy);
-    if (listPath === "resourcePage.views") syncResourceSection();
-    markDirty();
-    render();
+    editList(listPath, (items) => items.splice(index + 1, 0, copy));
+    focusCardAction(listPath, index + 1, "duplicate");
     return;
   }
   if (action === "delete") {
     if (items.length <= Number(button.dataset.min || 0)) {
-      validationErrors = [{
-        code: "minItems",
-        params: { count: button.dataset.min },
-      }];
-      render();
+      explainBlockedDelete("minItems", { count: button.dataset.min });
       return;
     }
     if (listPath === "authors") {
       const references = authorReferences(items[index].id);
       if (references.length) {
-        validationErrors = [{
-          code: "authorInUse",
-          params: { references: references.join(getLanguage() === "zh" ? "、" : ", ") },
-        }];
-        render();
+        explainBlockedDelete("authorInUse", { references: references.join(getLanguage() === "zh" ? "、" : ", ") });
         return;
       }
     }
     if (!confirm(t("deleteConfirm"))) return;
-    items.splice(index, 1);
-    if (listPath === "resourcePage.views") syncResourceSection();
-    markDirty();
-    render();
+    editList(listPath, (items) => items.splice(index, 1));
+    focusCardAction(listPath, Math.min(index, items.length - 1), "delete");
     return;
   }
-  if (action === "move-up") moveItem(listPath, index, index - 1);
-  if (action === "move-down") moveItem(listPath, index, index + 1);
+  if (action === "move-up") moveItem(listPath, index, index - 1, action);
+  if (action === "move-down") moveItem(listPath, index, index + 1, action);
 });
 
 app.addEventListener("keydown", (event) => {
@@ -749,7 +963,7 @@ app.addEventListener("dragstart", (event) => {
   const handle = event.target.closest("[data-drag-handle]");
   if (!handle) return;
   draggedItem = { path: handle.dataset.listPath, index: Number(handle.dataset.index) };
-  handle.closest(".item-card").setAttribute("aria-grabbed", "true");
+  handle.closest(".item-card").dataset.dragging = "true";
   event.dataTransfer.effectAllowed = "move";
   event.dataTransfer.setData("text/plain", `${draggedItem.path}:${draggedItem.index}`);
 });
@@ -789,13 +1003,14 @@ app.addEventListener("drop", (event) => {
     event.preventDefault();
     const targetIndex = Number(card.dataset.index);
     moveItem(draggedItem.path, draggedItem.index, targetIndex);
+    draggedItem = undefined;
   }
 });
 
 app.addEventListener("dragend", () => {
   draggedItem = undefined;
-  app.querySelectorAll("[aria-grabbed], [data-drop-target]").forEach((node) => {
-    node.removeAttribute("aria-grabbed");
+  app.querySelectorAll("[data-dragging], [data-drop-target]").forEach((node) => {
+    delete node.dataset.dragging;
     delete node.dataset.dropTarget;
   });
 });
@@ -806,11 +1021,10 @@ window.addEventListener("beforeunload", (event) => {
   event.returnValue = "";
 });
 
-fetch("/__admin/content")
-  .then(async (response) => {
-    const result = await response.json();
-    if (!response.ok) throw adminError(result.error || "localAdminRequestFailed");
+readSavedContent()
+  .then((result) => {
     content = result.content;
+    revision = result.revision;
     savedContent = JSON.stringify(content);
     render();
   })

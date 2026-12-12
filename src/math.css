@@ -7,12 +7,37 @@
 
 .paper-prose .math-scroll {
   display: block;
-  max-width: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-inline: contain;
   padding-block: 0.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
 }
 
-.paper-prose .katex-display {
-  margin-block: 0.75rem;
+.paper-prose .math-scroll .katex-display {
+  min-inline-size: max-content;
+  margin-block: 0.35rem;
+}
+
+.paper-prose .katex-display .katex-html:has(> .tag) {
+  padding-inline: 2.5em;
+}
+
+@media print {
+  .paper-prose .math-scroll {
+    overflow: visible;
+    font-size: 0.9em;
+    break-inside: avoid;
+  }
+
+  .paper-prose .math-scroll .katex-display {
+    min-inline-size: 0;
+  }
+
+  .paper-prose .math-scroll .katex-display > .katex {
+    white-space: normal;
+  }
 }
