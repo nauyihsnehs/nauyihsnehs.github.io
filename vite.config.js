@@ -20,6 +20,21 @@ const publicRoot = resolve(projectRoot, "public");
 const reloadEvent = "academic-homepage:reload";
 const paperPages = publicPages.filter((page) => page.slug);
 
+// Match GitHub Pages directory URLs for the standalone gallery in public/.
+const serveWhupano = (server) => {
+  server.middlewares.use((request, response, next) => {
+    const [pathname] = request.url.split("?", 1);
+    const search = request.url.slice(pathname.length);
+    if (pathname === "/whupano") {
+      response.writeHead(302, { Location: `/whupano/${search}` });
+      response.end();
+      return;
+    }
+    if (pathname === "/whupano/") request.url = `/whupano/index.html${search}`;
+    next();
+  });
+};
+
 const watchContent = (server) => {
   server.watcher.add([
     resolve(projectRoot, "src/content.json"),
@@ -80,6 +95,11 @@ export default defineConfig(({ command }) => {
       },
     },
     plugins: [
+      {
+        name: "whupano-directory",
+        configureServer: serveWhupano,
+        configurePreviewServer: serveWhupano,
+      },
       {
         name: "render-pages",
         configureServer: watchContent,

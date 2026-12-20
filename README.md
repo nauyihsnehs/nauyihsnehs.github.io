@@ -54,6 +54,8 @@ Pushes to `main` are checked, built, and deployed to [GitHub Pages](https://nauy
 
 ## Temporary maintenance page
 
-When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at all five public routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
+When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at the five main site routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
+
+The standalone WHUPano gallery at `/whupano/` stays public during maintenance. Neither homepage links to it. Vite copies `public/whupano/` as-is. Keep the gallery's relative paths and filename case intact. The original package notes and preparation script live outside the published site in `scripts/whupano/`.
 
 See `AGENTS.md` for architecture constraints and project handoff notes.
