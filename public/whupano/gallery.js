@@ -2,11 +2,13 @@ const $ = selector => document.querySelector(selector);
 const filters = document.querySelectorAll("[data-filter]");
 const query = $("#query");
 const detail = $("#detail");
+const detailImages = $("#detail .pair");
 const about = $("#about");
 const modeButtons = document.querySelectorAll("#modes button");
 const columnOptions = document.querySelectorAll("#columns input");
 const phone = matchMedia("(max-width: 680px)");
 const tablet = matchMedia("(max-width: 950px)");
+const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
 const viewport = $("#viewport");
 const grid = $("#grid");
 const measure = $("#measure .card");
@@ -25,6 +27,8 @@ let pageSize = 1;
 let page = 0;
 let anchor = 0;
 let current = 0;
+let swipe = null;
+let swipeAnimation = null;
 
 function label(scene) {
   return scene.category === "indoor" ? "Indoor" : "Outdoor";
@@ -61,7 +65,7 @@ function showCapture(capture) {
   $("#capture-images").textContent = `${views}×${per_view}=${views * per_view}`;
 }
 
-function showScene(index) {
+function showScene(index, scrollTop = 0) {
   current = (index + matches.length) % matches.length;
   const scene = matches[current];
   $("#scene-title").textContent = scene.id;
@@ -78,7 +82,7 @@ function showScene(index) {
   $("#prev").disabled = $("#next").disabled = matches.length === 1;
   $("#request").href = requestLink(scene.id);
   if (!detail.open) detail.showModal();
-  detail.scrollTop = 0;
+  detail.scrollTop = scrollTop;
 }
 
 function createCard(scene, index) {
@@ -171,6 +175,7 @@ function renderPagination() {
 }
 
 function renderPage(number) {
+  cancelSwipe();
   page = number;
   const start = page * pageSize;
   const visible = matches.slice(start, start + pageSize);
@@ -210,6 +215,71 @@ function turnPage(number) {
   renderPage(target);
   if (focused >= 0) {
     grid.children[Math.min(focused, grid.children.length - 1)].focus({preventScroll: true});
+  }
+}
+
+function cancelSwipe() {
+  swipeAnimation?.cancel();
+  swipeAnimation = null;
+  if (swipe?.dragging) swipe.track.style.removeProperty("translate");
+  swipe = null;
+}
+
+function startSwipe(event) {
+  // A second finger can land outside the image area.
+  cancelSwipe();
+  if (event.touches.length !== 1 || window.visualViewport?.scale > 1) return;
+  if (detail.open) {
+    if (!detailImages.contains(event.target) || matches.length < 2) return;
+  } else if (pageCount() < 2 || (event.target !== viewport && !grid.contains(event.target))) {
+    return;
+  }
+  const {clientX: x, clientY: y} = event.touches[0];
+  // Leave the screen edges to the browser's back and forward gestures.
+  if (x < 18 || x > innerWidth - 18) return;
+  swipe = {track: detail.open ? detailImages : grid, x, y, time: event.timeStamp, dragging: false};
+}
+
+function handleSwipe(event) {
+  if (!swipe) return;
+  const moving = event.type === "touchmove";
+  const {track, x, y, time} = swipe;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - x;
+  const distance = Math.abs(dx);
+  const vertical = Math.abs(touch.clientY - y);
+  const horizontal = distance >= vertical * 1.5;
+  if (!swipe.dragging) {
+    if (Math.max(distance, vertical) < 8) {
+      if (!moving) cancelSwipe();
+      return;
+    }
+    if (!horizontal) return cancelSwipe();
+    swipe.dragging = true;
+  }
+
+  // A horizontal drag must not activate the card underneath on release.
+  if (event.cancelable) event.preventDefault();
+  const step = dx < 0 ? 1 : -1;
+  const canMove = track === detailImages || (page + step >= 0 && page + step < pageCount());
+  if (moving) {
+    if (allowMotion.matches) {
+      const offset = Math.min(distance * 0.22, 12) * (canMove ? 1 : 0.3);
+      track.style.translate = `${-step * offset}px`;
+    }
+    return;
+  }
+
+  const flick = distance >= 24 && distance >= (event.timeStamp - time) * 0.45;
+  const advance = canMove && horizontal && (distance >= 48 || flick);
+  const from = advance ? `${step * 12}px` : track.style.translate;
+  cancelSwipe();
+  if (advance) {
+    if (track === detailImages) showScene(current + step, detail.scrollTop);
+    else turnPage(page + step);
+  }
+  if (from && allowMotion.matches) {
+    swipeAnimation = track.animate([{translate: from}, {translate: "0px"}], {duration: 160, easing: "ease-out"});
   }
 }
 
@@ -303,6 +373,13 @@ restoreColumns();
 const resizeObserver = new ResizeObserver(fitGallery);
 resizeObserver.observe(viewport);
 resizeObserver.observe(measure);
+document.addEventListener("touchstart", startSwipe, {passive: true});
+document.addEventListener("touchcancel", cancelSwipe, {passive: true});
+document.addEventListener("visibilitychange", cancelSwipe);
+for (const area of [viewport, detailImages]) {
+  area.addEventListener("touchmove", handleSwipe, {passive: false});
+  area.addEventListener("touchend", handleSwipe, {passive: false});
+}
 for (const button of pageButtons) {
   button.onclick = () => turnPage(page + Number(button.dataset.step));
 }
@@ -318,6 +395,7 @@ pageNumber.onkeydown = event => {
   if (!event.isComposing && event.key === "Escape") clearJump();
 };
 detail.onclose = () => {
+  cancelSwipe();
   $("#metric-guide").open = false;
   anchor = current;
   const scenePage = Math.floor(current / pageSize);
