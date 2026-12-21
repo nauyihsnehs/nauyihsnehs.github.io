@@ -2,7 +2,7 @@ node_modules/
 dist/
 .DS_Store
 *:Zone.Identifier
-/WHUPano-v15-GitHub-Pages.zip
+/WHUPano*.zip
 
 *.jpg
 *.jpeg
