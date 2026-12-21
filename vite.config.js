@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 import { adminServerPlugin, loadContent } from "./scripts/admin-server.js";
 import { readMarkdownImage, readPublicationMarkdown } from "./scripts/publication-markdown.js";
 import { escapeHtml } from "./src/html.js";
-import { findPublicPage, publicHref, publicPages } from "./src/publication-pages.js";
+import { publicationPageSlug, publicHref, publicPages } from "./src/publication-pages.js";
 import {
   renderAppearance,
   renderMaintenancePage,
@@ -50,10 +50,10 @@ const watchContent = (server) => {
       try {
         const content = await loadContent();
         const publications = content.sections.find(({ id }) => id === "publications");
-        pages = publications.items
+        const slugs = publications.items
           .filter(({ bodyMarkdownPath }) => bodyMarkdownPath === source)
-          .map(({ titleUrl }) => findPublicPage(titleUrl))
-          .filter((page) => page?.slug);
+          .map(({ titleUrl }) => publicationPageSlug(titleUrl));
+        pages = paperPages.filter(({ slug }) => slugs.includes(slug));
       } catch {
         // A partial content edit should still refresh paper previews and surface the error.
       }
@@ -74,7 +74,7 @@ const renderReloadListener = (page) => `<script type="module">
 
 const renderPage = (page, content, buildTime) => {
   if (page.slug) {
-    return renderPublicationPage(content, buildTime, page.slug, {
+    return renderPublicationPage(content, buildTime, page, {
       readBody: (value) => readPublicationMarkdown(value, projectRoot),
       onImage: (value) => readMarkdownImage(value, publicRoot),
     });
@@ -112,7 +112,7 @@ export default defineConfig(({ command }) => {
 
             const content = await loadContent();
             const site = renderPage(page, content, timestamp ?? new Date().toISOString());
-            const prefix = page.slug ? "../../" : page.name === "resources" ? "../" : "./";
+            const prefix = "../".repeat(page.file.split("/").length - 1) || "./";
             const mathStyles = site.body.includes('class="katex"')
               ? `<link rel="stylesheet" href="${prefix}src/math.css" />\n`
               : "";

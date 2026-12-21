@@ -1,7 +1,8 @@
 import { applyAppearance } from "./appearance.js";
 import { escapeHtml, hrefAttributes } from "./html.js";
 import { renderMarkdown } from "./markdown.js";
-import { publicationPageSlug, publicHref } from "./publication-pages.js";
+import { projectTitle, renderCitation, renderGallery, titleText } from "./project-gallery.js";
+import { publicationPageSlug, publicationPaths, publicHref } from "./publication-pages.js";
 
 const publicationYear = (item) =>
   `${escapeHtml(item.venueShort)} ${escapeHtml(item.year)}`;
@@ -20,6 +21,7 @@ const formatBuildTime = (value) =>
 const icons = {
   arrow: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M6 3h7v7"/></svg>',
   forward: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></svg>',
+  document: '<svg class="document-icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M3 1.5h6l4 4v9H3Z M9 1.5v4h4 M5.5 8h5 M5.5 11h4"/></svg>',
   back: '<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M13.5 8h-11M6.5 4l-4 4 4 4"/></svg>',
   up: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6.5 14.5 5.5-5.5 5.5 5.5"/></svg>',
   contents: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></svg>',
@@ -75,28 +77,34 @@ const attribute = (value, name) => `${name}="${escapeHtml(value)}"`;
 const linkedText = (label, href) =>
   href ? `<a ${hrefAttributes(href)}>${escapeHtml(label)}</a>` : text(label);
 
+const readerAction = Symbol("paper (html)");
+
 const renderActions = (items, className, label, emptyLabel, venue = "") => {
   if (!items.length) return "";
-  const actions = items.map((item) =>
-    item.href
+  const actions = items.map((item) => {
+    if (item.id === readerAction) {
+      return `<a data-full-paper ${hrefAttributes(item.href)}>${icons.document}paper (html)${icons.forward}</a>`;
+    }
+    return item.href
       ? `<a ${hrefAttributes(item.href)}>${linkLabel(item, venue)}${icons.arrow}</a>`
-      : `<span title="${escapeHtml(emptyLabel)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`,
-  );
+      : `<span title="${escapeHtml(emptyLabel)}">${linkLabel(item, venue)}<span aria-hidden="true">＋</span></span>`;
+  });
   return `<div class="action-links ${className}" role="group" aria-label="${escapeHtml(label)}">${actions.join("")}</div>`;
 };
 
 const renderAuthors = (authors, directory, note, className) => {
-  const names = authors.map(({ authorId, coFirst }) => {
+  const names = authors.map(({ authorId, coFirst }, index) => {
     const { name, href } = directory.get(authorId);
     const marker = coFirst
       ? `<sup class="author-marker" aria-hidden="true">*</sup><span class="visually-hidden"> (${escapeHtml(note)})</span>`
       : "";
-    return linkedText(name, href) + marker;
+    const comma = index < authors.length - 1 ? "," : "";
+    return `<span class="author-name">${linkedText(name, href)}${marker}${comma}</span>`;
   });
   const footnote = authors.some(({ coFirst }) => coFirst)
     ? `<p class="publication-author-note"><span aria-hidden="true">*</span> ${text(note)}</p>`
     : "";
-  return `<p class="authors ${className}">${names.join(", ")}</p>${footnote}`;
+  return `<p class="authors ${className}">${names.join(" ")}</p>${footnote}`;
 };
 
 const renderModeToggle = ({ display, ui }) => {
@@ -136,7 +144,7 @@ const createPage = (content, buildTime, metadata) => {
       mode: content.display.defaultMode,
     };
   };
-  return { authors, links, render };
+  return { authors, links, render, directory };
 };
 
 export const renderAppearance = (display) => {
@@ -310,8 +318,14 @@ export const renderSite = (content, buildTime) => {
   };
   const renderSection = (section) => `
     <section class="content-section ${section.id}-section" aria-labelledby="${section.id}-title">
-      <h2 id="${section.id}-title">${icons[section.id]}${text(section.title)}</h2>
-      ${sectionRenderers[section.id](section)}
+      <div class="section-heading">
+        <button class="section-toggle" type="button" disabled aria-expanded="true"
+          aria-labelledby="${section.id}-title" aria-controls="${section.id}-content">
+          ${icons[section.id]}
+        </button>
+        ${text(section.title, "h2", ` id="${section.id}-title"`)}
+      </div>
+      <div class="section-body" id="${section.id}-content">${sectionRenderers[section.id](section)}</div>
     </section>`;
 
   const sections = enabled(content.sections);
@@ -337,44 +351,67 @@ const renderContents = (headings) => {
   </details>`;
 };
 
-export const renderPublicationPage = (content, buildTime, slug, { readBody, onImage } = {}) => {
-  const publications = content.sections.find(({ id }) => id === "publications");
-  const item = publications?.items.find(
-    (publication) => publicationPageSlug(publication.titleUrl) === slug,
-  );
-  if (!item) throw new Error(`Unknown publication project page: ${slug}`);
-
-  const metadata = {
-    title: `${item.title} — ${content.profile.name}`,
-    description: `${item.year} ${item.venue} publication by ${content.profile.name}.`,
-  };
-  const { authors, links, render } = createPage(content, buildTime, metadata);
-  const titleHref = publicHref(item.titleUrl);
-  const pageLinks = item.links.filter(({ href }) => publicHref(href) !== titleHref);
-  const body = readBody?.(item.bodyMarkdownPath) ?? "";
-  const headings = [];
-  let bodyHtml = "";
+const renderProject = ({ item, ui, paths, pageLinks, body, onImage, authors, links, render, directory }) => {
   if (body.trim()) {
-    try {
-      bodyHtml = renderMarkdown(body, { onImage, headings });
-    } catch (error) {
-      throw new Error(`${item.bodyMarkdownPath}: ${error.params?.message || error.message}`, { cause: error });
-    }
+    const index = pageLinks.findIndex(({ id }) => id === "paper");
+    pageLinks.splice(index + 1, 0, { id: readerAction, href: paths.paper });
   }
   const main = `
+    <header class="gallery-header">
+      <a class="home-link" href="../../">${icons.back}${text(ui.home)}</a>
+      <p class="gallery-meta">${publicationYear(item)} · ${text(item.venue)}</p>
+      <h1 id="paper-title">${projectTitle(item.title)}</h1>
+      ${authors(item.authors, "gallery-authors")}
+      ${links(pageLinks, "gallery-links", ui.publicationLinks, item.venue)}
+    </header>
+    ${renderGallery(item.projectPage, body, onImage, paths.paper, ui.projectPageIntro)}
+    ${renderCitation(item, directory)}`;
+  return render(main, "gallery-shell");
+};
+
+const renderPaper = ({ item, ui, paths, pageLinks, body, onImage, authors, links, render }) => {
+  const headings = [];
+  const bodyHtml = body.trim() ? renderMarkdown(body, { onImage, headings }) : "";
+  const main = `
     <header class="paper-page-header">
-      <a class="home-link paper-page-back" href="../../">${icons.back}${text(content.ui.home)}</a>
+      <a class="home-link paper-page-back" href="${paths.project}">${icons.back}Project</a>
       <div class="paper-page-heading">
         <p class="paper-page-meta">${publicationYear(item)} · ${text(item.venue)}</p>
-        ${text(item.title, "h1", ' id="paper-title"')}
+        <h1 id="paper-title">${titleText(item.title)}</h1>
         ${authors(item.authors, "paper-page-authors")}
-        ${links(pageLinks, "paper-page-links", content.ui.publicationLinks, item.venue)}
+        ${links(pageLinks, "paper-page-links", ui.publicationLinks, item.venue)}
       </div>
     </header>
     <section class="paper-page-body" aria-labelledby="paper-title">
-      ${bodyHtml ? `<div class="paper-prose">${bodyHtml}</div>` : text(content.ui.projectPageIntro, "p", ' class="paper-page-intro"')}
+      ${bodyHtml ? `<div class="paper-prose">${bodyHtml}</div>` : text(ui.projectPageIntro, "p", ' class="paper-page-intro"')}
     </section>`;
   return render(main, "paper-page-shell", renderContents(headings));
+};
+
+export const renderPublicationPage = (content, buildTime, { slug, kind }, { readBody, onImage }) => {
+  const publications = content.sections.find(({ id }) => id === "publications");
+  const item = publications.items.find(({ titleUrl }) => publicationPageSlug(titleUrl) === slug);
+  if (!item) throw new Error(`Unknown publication project page: ${slug}`);
+
+  const paths = publicationPaths(slug);
+  const isPaper = kind === "paper";
+  const page = createPage(content, buildTime, {
+    title: `${item.title} — ${isPaper ? "Full paper" : content.profile.name}`,
+    description: isPaper
+      ? `Full text of ${item.title}. ${item.venue}, ${item.year}.`
+      : item.projectPage?.overview || `${item.year} ${item.venue} publication by ${content.profile.name}.`,
+  });
+  const pageLinks = item.links.filter(({ href }) => {
+    const url = publicHref(href);
+    return url !== paths.project && url !== paths.paper;
+  });
+  const body = readBody(item.bodyMarkdownPath);
+  const render = isPaper ? renderPaper : renderProject;
+  try {
+    return render({ ...page, item, ui: content.ui, paths, pageLinks, body, onImage });
+  } catch (error) {
+    throw new Error(`${item.bodyMarkdownPath}: ${error.params?.message || error.message}`, { cause: error });
+  }
 };
 
 export const renderResourcesPage = (content, buildTime) => {

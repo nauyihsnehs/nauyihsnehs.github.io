@@ -1,15 +1,22 @@
 export const publicationPageSlugs = ["illumination-explorer", "illumidiff", "stglight"];
 
+export const publicationPaths = (slug) => {
+  const project = `/papars/${slug}/`;
+  return { project, paper: `${project}paper/` };
+};
+
 export const publicPages = [
   { name: "home", pathname: "/", file: "index.html", marker: "<!-- site -->" },
   { name: "resources", pathname: "/resources/", file: "resources/index.html", marker: "<!-- resources-site -->" },
-  ...publicationPageSlugs.map((slug) => ({
-    name: slug,
-    slug,
-    pathname: `/papars/${slug}/`,
-    file: `papars/${slug}/index.html`,
-    marker: `<!-- paper-site: ${slug} -->`,
-  })),
+  ...publicationPageSlugs.flatMap((slug) =>
+    Object.entries(publicationPaths(slug)).map(([kind, pathname]) => ({
+      name: `${slug}-${kind}`,
+      slug,
+      kind,
+      pathname,
+      file: `${pathname.slice(1)}index.html`,
+      marker: `<!-- ${kind}-site: ${slug} -->`,
+    }))),
 ];
 
 const rootHref = (href) =>
@@ -28,7 +35,11 @@ const pageForPathname = (pathname) =>
 export const findPublicPage = (href) =>
   typeof href === "string" && href ? pageForPathname(localLinkPathname(href)) : undefined;
 
-export const publicationPageSlug = (href) => findPublicPage(href)?.slug || "";
+// Only project URLs can assign a publication to a route pair.
+export const publicationPageSlug = (href) => {
+  const page = findPublicPage(href);
+  return page?.kind === "project" ? page.slug : "";
+};
 
 // Keep nested-page links independent of the current document and preserve deep links.
 export const publicHref = (href) => {

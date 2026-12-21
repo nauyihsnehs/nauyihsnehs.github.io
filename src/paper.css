@@ -1,10 +1,10 @@
 .paper-page-header {
-  padding-bottom: clamp(1.4rem, 3vw, 2rem);
+  padding-bottom: clamp(1rem, 2.5vw, 1.5rem);
   border-bottom: 1px solid var(--line);
 }
 
 .paper-page-back {
-  margin-bottom: clamp(1.25rem, 3vw, 1.75rem);
+  margin-bottom: clamp(1rem, 2.5vw, 1.5rem);
 }
 
 .paper-page-meta {
@@ -15,16 +15,12 @@
 }
 
 .paper-page-heading h1 {
-  display: block;
-  max-width: 27ch;
-  margin: 0 0 0.75rem;
-  font-size: clamp(2rem, 4.5vw, 3.25rem);
-  line-height: 1.12;
-  text-wrap: balance;
+  margin-bottom: 0.75rem;
+  font-size: clamp(1.625rem, 1.25rem + 2vw, 2.5rem);
+  line-height: 1.14;
 }
 
 .paper-page-authors {
-  max-width: 74ch;
   margin: 0;
   color: var(--secondary);
   font-size: 1rem;
@@ -32,7 +28,7 @@
 }
 
 .paper-page-body {
-  padding-block: clamp(1.5rem, 4vw, 2.25rem) 1rem;
+  padding-block: clamp(1.25rem, 3vw, 1.75rem) 1rem;
 }
 
 .paper-contents-toggle {
@@ -70,6 +66,18 @@
   border: 1px solid var(--line);
   border-radius: var(--shape-radius);
   background: var(--canvas);
+}
+
+@media screen and (max-width: 1180px) {
+  .paper-contents-toggle {
+    position: static;
+  }
+
+  .paper-contents {
+    inset-inline-end: calc(var(--floating-inset) + env(safe-area-inset-right));
+    max-inline-size: calc(100% - 2 * var(--floating-inset) - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-block-size: min(32rem, 100dvh - var(--bar-height) - 2 * var(--floating-gap) - env(safe-area-inset-top));
+  }
 }
 
 /* The native scrollbars also work in forced-color modes. */
@@ -125,16 +133,8 @@
 
 .paper-prose {
   min-inline-size: 0;
-  line-height: 1.7;
+  line-height: 1.62;
   overflow-wrap: anywhere;
-}
-
-.paper-prose > :where(p, ul, ol, blockquote) {
-  max-width: 70ch;
-}
-
-.paper-prose > p:has(> .math-scroll) {
-  max-width: 100%;
 }
 
 .paper-prose :where([id]) {
@@ -153,7 +153,7 @@
 }
 
 .paper-prose h2 {
-  margin-top: clamp(2rem, 5vw, 3rem);
+  margin-top: clamp(1.75rem, 4vw, 2.5rem);
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--line);
   font-size: clamp(1.45rem, 2.8vw, 1.875rem);
@@ -168,7 +168,7 @@
 }
 
 .paper-prose :where(p, ul, ol, blockquote, pre, .prose-scroll) {
-  margin: 0 0 1.25rem;
+  margin: 0 0 1rem;
 }
 
 .paper-prose :where(ul, ol) {
@@ -443,7 +443,6 @@
   }
 
   .paper-page-heading h1 {
-    max-width: none;
     font-size: 23pt;
     text-wrap: wrap;
   }
@@ -459,7 +458,6 @@
   }
 
   .paper-prose > :where(p, ul, ol, blockquote) {
-    max-width: none;
     orphans: 3;
     widows: 3;
   }

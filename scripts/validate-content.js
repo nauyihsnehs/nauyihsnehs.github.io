@@ -96,12 +96,15 @@ export const validateContent = (content, publicRoot) => {
   };
 
   const checkMarkdown = (value, field, inline = true, source = field) => {
+    const figureTokens = inline ? undefined : new Map();
     try {
       renderMarkdown(value, {
         inline,
+        figureTokens,
         onLocalLink: (value) => href(value, field),
         onImage: (value) => asset(value, field) ? readMarkdownImage(value, publicDirectory) : undefined,
       });
+      return figureTokens;
     } catch (error) {
       if (!error.code?.startsWith("markdown")) throw error;
       fail(field, error.code, { source, ...error.params });
@@ -123,7 +126,7 @@ export const validateContent = (content, publicRoot) => {
     }
     try {
       const source = readPublicationMarkdown(value, path.dirname(publicDirectory));
-      checkMarkdown(source, bodyField, false, value);
+      if (source.trim()) return checkMarkdown(source, bodyField, false, value);
     } catch (error) {
       if (!error.code?.startsWith("markdown")) throw error;
       fail(bodyField, error.code, error.params);
@@ -359,6 +362,39 @@ export const validateContent = (content, publicRoot) => {
     });
   };
 
+  const validateProjectPage = (project, field, figures) => {
+    if (!isObject(project)) {
+      fail(field, "object");
+      return;
+    }
+    const used = new Set();
+    const selection = (entry, path) => {
+      if (!isObject(entry)) {
+        fail(path, "object");
+        return;
+      }
+      requiredString(entry.caption, `${path}.caption`);
+      const key = `${path}.figure`;
+      const number = entry.figure;
+      if (!requiredString(number, key)) return;
+      if (!/^S?[1-9]\d*$/.test(number)) {
+        fail(key, "projectFigureNumber");
+      } else if (used.has(number)) {
+        fail(key, "projectFigureDuplicate", { value: number });
+      } else if (figures && !figures.has(number)) {
+        fail(key, "projectFigureMissing", { value: number });
+      }
+      used.add(number);
+    };
+    requiredString(project.overview, `${field}.overview`);
+    selection(project.hero, `${field}.hero`);
+    selection(project.method, `${field}.method`);
+    list(project.results, `${field}.results`, (entry, path) => {
+      requiredString(entry.title, `${path}.title`);
+      selection(entry, path);
+    });
+  };
+
   const validatePublications = (section, field) => {
     const assignedPages = new Set();
     list(section.items, `${field}.items`, (item, itemField) => {
@@ -393,7 +429,11 @@ export const validateContent = (content, publicRoot) => {
       requiredString(item.note, `${itemField}.note`);
       linkList(item.links, `${itemField}.links`);
       teaser(item.teaser, `${itemField}.teaser`);
-      publicationMarkdown(item, itemField);
+      const figures = publicationMarkdown(item, itemField);
+      if (item.projectPage !== undefined) {
+        if (!slug) fail(`${itemField}.titleUrl`, "projectPageUrl");
+        validateProjectPage(item.projectPage, `${itemField}.projectPage`, figures);
+      }
     });
     if (Array.isArray(section.items)) {
       for (const slug of publicationPageSlugs) {

@@ -34,6 +34,7 @@ a {
 }
 
 button:focus-visible,
+summary:focus-visible,
 a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
@@ -181,6 +182,10 @@ select:focus-visible,
 .button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.button[hidden] {
+  display: none;
 }
 
 .editor {
@@ -395,6 +400,35 @@ select:focus-visible,
 .sublist .item-card {
   border-radius: 8px;
   box-shadow: none;
+}
+
+.publication-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-publication-body] > .field,
+.publication-previews,
+.project-editor > .list-editor {
+  margin-top: 15px;
+}
+
+.project-editor {
+  padding-top: 8px;
+}
+
+.project-editor summary {
+  padding-block: 10px;
+  cursor: pointer;
+}
+
+.project-editor .list-heading {
+  flex-wrap: wrap;
+}
+
+.project-editor .field:has(> [data-path$=".figure"]) {
+  max-width: 15rem;
 }
 
 .media-field {

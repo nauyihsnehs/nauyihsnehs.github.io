@@ -38,6 +38,7 @@ const setupContact = (area) => {
     });
     button.disabled = false;
   }
+  return close;
 };
 
 const loadPortrait = (source) => new Promise((resolve) => {
@@ -87,6 +88,10 @@ const setupPortrait = (button) => {
 const setupMedia = (buttons) => {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let active;
+  const unloadVideo = (video) => {
+    video.removeAttribute("src");
+    video.load();
+  };
   const stop = () => {
     if (!active) return;
     const { button, alternate, controller } = active;
@@ -98,10 +103,7 @@ const setupMedia = (buttons) => {
     button.removeAttribute("aria-busy");
     if (alternate instanceof HTMLVideoElement) {
       alternate.pause();
-      if (loading || alternate.error) {
-        alternate.removeAttribute("src");
-        alternate.load();
-      }
+      if (loading || alternate.error) unloadVideo(alternate);
     } else {
       alternate.removeAttribute("src");
     }
@@ -178,6 +180,69 @@ const setupMedia = (buttons) => {
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
   window.addEventListener("pagehide", stop);
   reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) stop(); });
+
+  return (panel) => {
+    if (active && panel.contains(active.button)) stop();
+    // Paused previews can still be buffering after the pointer has left.
+    for (const video of panel.querySelectorAll("[data-motion-video][src]")) unloadVideo(video);
+  };
+};
+
+const sectionMotion = matchMedia("(prefers-reduced-motion: no-preference)");
+const folded = { height: "0px", marginTop: "0px", opacity: 0 };
+const sectionFrame = (panel) => {
+  if (panel.hidden) return folded;
+  const { height, marginTop, opacity } = getComputedStyle(panel);
+  return { height, marginTop, opacity };
+};
+
+const setupSection = (toggle, releaseMedia) => {
+  const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+  const contact = panel.querySelector("[data-contact-area]");
+  const closeContact = contact && setupContact(contact);
+  let expanded = true;
+  let animation;
+
+  const finish = () => {
+    panel.hidden = !expanded;
+    panel.inert = false;
+    animation?.cancel();
+    animation = null;
+  };
+  sectionMotion.addEventListener("change", finish);
+
+  toggle.addEventListener("click", () => {
+    expanded = !expanded;
+    if (!expanded) {
+      if (panel.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+      closeContact?.();
+      releaseMedia?.(panel);
+    }
+    // Read the visible frame before changing the layout or reversing an active slide.
+    const animate = sectionMotion.matches && typeof panel.animate === "function";
+    const from = animate && sectionFrame(panel);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    if (!animate) {
+      finish();
+      return;
+    }
+
+    animation?.cancel();
+    panel.inert = true;
+    panel.hidden = false;
+    const to = expanded ? sectionFrame(panel) : folded;
+    const easing = getComputedStyle(panel).getPropertyValue("--motion-ease").trim() || "ease-out";
+    const duration = 280;
+    animation = panel.animate([
+      { ...from, easing },
+      { offset: 200 / duration, opacity: to.opacity },
+      to,
+    ], { duration, fill: "both" });
+    animation.onfinish = (event) => {
+      if (event.target === animation) finish();
+    };
+  });
+  toggle.disabled = false;
 };
 
 if (app.querySelector(".publication-item, .education-item, .project-item")) {
@@ -189,12 +254,11 @@ if (app.querySelector(".publication-item, .education-item, .project-item")) {
         (row.contains(selection.anchorNode) || row.contains(selection.focusNode))) event.preventDefault();
   }, { capture: true });
 }
-const contact = app.querySelector("[data-contact-area]");
-if (contact) setupContact(contact);
 const portrait = app.querySelector("[data-portrait-carousel]");
 if (portrait) setupPortrait(portrait);
 const previews = app.querySelectorAll("[data-swap-media]");
-if (previews.length) setupMedia(previews);
+const releaseMedia = previews.length ? setupMedia(previews) : null;
+for (const toggle of app.querySelectorAll(".section-toggle")) setupSection(toggle, releaseMedia);
 
 const researchCards = app.querySelectorAll("[data-research-card]");
 if (researchCards.length) {

@@ -6,7 +6,7 @@ import {
   t,
 } from "./i18n.js";
 import { escapeHtml } from "../src/html.js";
-import { publicationPageSlug } from "../src/publication-pages.js";
+import { publicationPageSlug, publicationPaths } from "../src/publication-pages.js";
 
 const app = document.querySelector("#admin-app");
 const pendingUploads = new Map();
@@ -126,10 +126,23 @@ const errorPath = (error) => {
   return raw.replaceAll(/\[(\d+)\]/g, ".$1");
 };
 
+// A duplicate can be resolved by editing or deleting the other selection.
+const stillDuplicate = (error) => {
+  if (error.code !== "projectFigureDuplicate") return true;
+  const publication = valueAt(errorPath(error).split(".projectPage.")[0]);
+  const gallery = publication?.projectPage;
+  if (!gallery) return false;
+  return [gallery.hero, gallery.method, ...gallery.results]
+    .filter(({ figure }) => figure === error.params.value).length > 1;
+};
+
 const clearFieldErrors = (path) => {
+  const bodyChanged = path.endsWith(".bodyMarkdownPath");
   const remaining = validationErrors.filter((error) => {
     const field = errorPath(error);
-    return field !== path && !field.startsWith(`${path}.`);
+    if (bodyChanged && error.code === "projectFigureMissing" &&
+        field.startsWith(path.replace(/bodyMarkdownPath$/, "projectPage."))) return false;
+    return field !== path && !field.startsWith(`${path}.`) && stillDuplicate(error);
   });
   if (remaining.length === validationErrors.length) return false;
   validationErrors = remaining;
@@ -159,7 +172,7 @@ const editList = (path, edit) => {
     if (next < 0) return [];
     const updated = [path, next, ...suffix].join(".").replaceAll(/\.(\d+)(?=\.|$)/g, "[$1]");
     return [{ ...error, field: updated }];
-  });
+  }).filter(stillDuplicate);
   markDirty();
   render();
 };
@@ -298,6 +311,7 @@ const templates = {
   publication: () => ({ id: newId("publication"), enabled: true, year: String(new Date().getFullYear()), venueShort: "VENUE", title: "New publication", titleUrl: "", bodyMarkdownPath: "", authors: [{ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }], venue: "Conference or journal", note: "Publication", links: [], teaser: { poster: "content/shared/teaser-placeholder.svg", alt: "Publication preview" } }),
   author: () => ({ id: newId("author"), name: "Author", href: "" }),
   publicationAuthor: () => ({ id: newId("publication-author"), authorId: content.authors?.[0]?.id || "", coFirst: false }),
+  projectResult: () => ({ id: newId("result"), title: "", figure: "", caption: "" }),
   link: () => ({ id: newId("link"), label: "Link", href: "" }),
   education: () => ({ id: newId("education"), enabled: true, startDate: "2024-09", endDate: "2025-06", institution: "Institution", degree: "Degree", detail: "College", highlights: [], logo: "content/education/education-logo-1.svg", logoAlt: "Institution logo", institutionUrl: "" }),
   highlight: () => ({ id: newId("highlight"), text: "Highlight", href: "" }),
@@ -404,17 +418,56 @@ const renderPublicationAuthors = (path) => {
   });
 };
 
+const projectFields = (path) => {
+  const results = listEditor({
+    title: "精选成果", path: `${path}.results`, template: "projectResult", addLabel: "添加成果",
+    fields: (result) => `
+      <div class="field-grid">
+        ${inputField("标题", `${result}.title`)}
+        ${inputField("原文图号", `${result}.figure`)}
+      </div>
+      ${textField("短图注", `${result}.caption`)}`,
+  });
+  return `<p class="panel-description">${escapeHtml(t("projectFigureHint"))}</p>
+    ${textField("研究概述", `${path}.overview`, { rows: 5 })}
+    ${inputField("主视觉图号", `${path}.hero.figure`)}
+    ${textField("主视觉图注", `${path}.hero.caption`)}
+    ${inputField("方法图号", `${path}.method.figure`)}
+    ${textField("方法说明", `${path}.method.caption`, { rows: 4 })}
+    ${results}
+    <button type="button" class="button button--danger" data-action="remove-gallery"
+      data-target-path="${path}">${escapeHtml(t("移除项目导读"))}</button>`;
+};
+
+const projectEditor = (item, path) => {
+  const open = findControl("[data-project-editor]", { projectEditor: item.id })?.open;
+  return `<details class="sublist project-editor" data-project-editor="${escapeHtml(item.id)}"${open ? " open" : ""}>
+    <summary class="panel-title">${escapeHtml(t("项目主页"))}</summary>
+    ${item.projectPage ? projectFields(path) : `
+      <button type="button" class="button" data-action="add-gallery"
+        data-target-path="${path}">${escapeHtml(t("添加项目导读"))}</button>`}
+  </details>`;
+};
+
+const publicationPreviews = (slug, hasPath) => {
+  if (!slug) return `<p class="panel-description">${escapeHtml(t("paperProjectHint"))}</p>`;
+  const { project, paper } = publicationPaths(slug);
+  return `<div class="publication-previews">
+    <button class="button" type="button" data-action="preview" data-preview-path="${project}">${escapeHtml(t("预览项目页"))}</button>
+    <button class="button" type="button" data-action="preview" data-preview-path="${paper}"
+      data-paper-preview${hasPath ? "" : " hidden"}>${escapeHtml(t("预览 HTML 全文"))}</button>
+  </div>`;
+};
+
 const publicationBodyEditor = (item, path) => {
   const slug = publicationPageSlug(item.titleUrl);
-  const preview = slug
-    ? `<button class="button" type="button" data-action="preview" data-preview-path="/papars/${slug}/">${escapeHtml(t("预览项目页"))}</button>`
-    : `<p class="panel-description">${escapeHtml(t("paperProjectHint"))}</p>`;
   return `<div class="sublist" data-publication-body>
     <h2 class="panel-title">${escapeHtml(t("论文正文"))}</h2>
     ${inputField("Markdown 文件路径（可选）", `${path}.bodyMarkdownPath`, {
       placeholder: `src/papers/${slug || "paper"}.md`, hint: "paperMarkdownHint",
     })}
-    ${preview}
+    ${publicationPreviews(slug, item.bodyMarkdownPath)}
+    ${slug || item.projectPage ? projectEditor(item, `${path}.projectPage`) : ""}
   </div>`;
 };
 
@@ -801,6 +854,10 @@ app.addEventListener("input", (event) => {
     control.closest(".sublist").querySelector("[data-motion-source]").innerHTML = motionSourceField(path);
   }
   if (/^resourcePage\.views\.\d+\.(title|enabled)$/.test(control.dataset.path)) syncResourceSection();
+  if (control.dataset.path.endsWith(".bodyMarkdownPath")) {
+    const preview = control.closest("[data-publication-body]").querySelector("[data-paper-preview]");
+    if (preview) preview.hidden = !value;
+  }
   if (control.dataset.path.endsWith(".titleUrl")) {
     const editor = control.closest(".item-card")?.querySelector("[data-publication-body]");
     if (editor) {
@@ -885,6 +942,29 @@ app.addEventListener("click", (event) => {
     refreshFeedback();
     return;
   }
+  if (action === "add-gallery" || action === "remove-gallery") {
+    const path = button.dataset.targetPath;
+    const publication = valueAt(path.slice(0, -".projectPage".length));
+    if (action === "add-gallery") {
+      publication.projectPage = {
+        overview: "",
+        hero: { figure: "1", caption: "" },
+        method: { figure: "2", caption: "" },
+        results: [],
+      };
+    } else {
+      if (!confirm(t("removeProjectConfirm"))) return;
+      delete publication.projectPage;
+      clearFieldErrors(path);
+    }
+    markDirty();
+    render();
+    const target = findControl("[data-path]", { path: `${path}.overview` }) ||
+      findControl("[data-action='add-gallery']", { targetPath: path }) ||
+      findControl("[data-path]", { path: path.replace(/projectPage$/, "titleUrl") });
+    target?.focus();
+    return;
+  }
   if (action === "add-motion") {
     const targetPath = button.dataset.targetPath;
     setAt(targetPath, { type: "image", src: valueAt(button.dataset.posterPath) });
@@ -918,6 +998,7 @@ app.addEventListener("click", (event) => {
     if (copy.id) copy.id = newId(copy.id.split("-")[0] || "item");
     if (listPath === `${sectionPath("publications")}.items`) {
       const slug = publicationPageSlug(copy.titleUrl);
+      delete copy.projectPage;
       if (slug) {
         copy.titleUrl = "";
         delete copy.bodyMarkdownPath;

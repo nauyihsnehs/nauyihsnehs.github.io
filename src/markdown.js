@@ -16,6 +16,20 @@ const safeLink = (url) => {
   return !scheme || ["http", "https", "mailto"].includes(scheme[1].toLowerCase());
 };
 
+const imageDetails = (token, onImage) => {
+  const src = token.attrGet("src");
+  let decoded;
+  try {
+    decoded = decodeURIComponent(src);
+  } catch {
+    throw markdownError("markdownImage", { value: src });
+  }
+  if (!decoded.startsWith("/content/") || !safeLink(decoded)) {
+    throw markdownError("markdownImage", { value: src });
+  }
+  return { src, ...onImage?.(decoded.slice(1)) };
+};
+
 const createParser = (inline) => {
   const parser = new MarkdownIt({ html: false, linkify: false, typographer: false });
   parser.validateLink = safeLink;
@@ -109,6 +123,7 @@ const createParser = (inline) => {
       token.attrSet("class", `paper-figure${layout !== "wide" ? " paper-figure-half" : ""}`);
       token.meta = { layout };
       children[0].meta = { figureNumber: number };
+      state.env.figureTokens?.set(number, children[0]);
       const closing = state.tokens[index + 2];
       closing.tag = "figure";
       const openingCaption = state.tokens[index + 3];
@@ -159,26 +174,16 @@ const createParser = (inline) => {
   const image = parser.renderer.rules.image;
   parser.renderer.rules.image = (tokens, index, options, env, renderer) => {
     const token = tokens[index];
-    const source = token.attrGet("src");
-    let decoded;
-    try {
-      decoded = decodeURIComponent(source);
-    } catch {
-      throw markdownError("markdownImage", { value: source });
-    }
-    if (!decoded.startsWith("/content/") || !safeLink(decoded)) {
-      throw markdownError("markdownImage", { value: source });
-    }
-    const dimensions = env.onImage?.(decoded.slice(1));
-    if (dimensions) {
-      token.attrSet("width", String(dimensions.width));
-      token.attrSet("height", String(dimensions.height));
+    const { src, width, height } = imageDetails(token, env.onImage);
+    if (width && height) {
+      token.attrSet("width", String(width));
+      token.attrSet("height", String(height));
     }
     token.attrSet("loading", "lazy");
     token.attrSet("decoding", "async");
     const html = image(tokens, index, options, env, renderer);
     return token.meta?.figureNumber
-      ? `<a class="paper-figure-image" href="${parser.utils.escapeHtml(source)}"><span class="visually-hidden">Open full-size figure ${token.meta.figureNumber}. </span>${html}</a>`
+      ? `<a class="paper-figure-image" href="${parser.utils.escapeHtml(src)}"><span class="visually-hidden">Open full-size figure ${token.meta.figureNumber}. </span>${html}</a>`
       : html;
   };
   return parser;
@@ -186,6 +191,20 @@ const createParser = (inline) => {
 
 const inlineParser = createParser(true);
 const blockParser = createParser(false);
+
+// Parse the same numbered figures as the reader, without typesetting the full paper.
+export const projectFigures = (source, selections, onImage) => {
+  const figureTokens = new Map();
+  blockParser.parse(source, { figureTokens });
+  const figures = new Map();
+  for (const { figure } of selections) {
+    const token = figureTokens.get(figure);
+    if (!token) throw new Error(`Project figure ${figure} is missing from the manuscript.`);
+    const alt = blockParser.renderer.renderInlineAsText(token.children, blockParser.options, {});
+    figures.set(figure, { ...imageDetails(token, onImage), alt });
+  }
+  return figures;
+};
 
 export const renderMarkdown = (source, { inline = false, ...env } = {}) => {
   const parser = inline ? inlineParser : blockParser;

@@ -145,19 +145,14 @@ summary {
 
 .page-shell {
   --gutter: 1rem;
-  width: min(900px, 100% - 2 * (var(--gutter) + max(env(safe-area-inset-left), env(safe-area-inset-right))));
+  width: min(var(--page-width, 900px), 100% - 2 * (var(--gutter) + max(env(safe-area-inset-left), env(safe-area-inset-right))));
   margin-inline: auto;
   padding-block: clamp(2rem, 5vw, 3.5rem) 2rem;
 }
 
 @media (max-width: 1080px) {
   .page-shell {
-    --tool-count: 2;
-    padding-bottom: calc(var(--floating-inset) + var(--tool-count) * (var(--floating-size) + var(--floating-gap)) + env(safe-area-inset-bottom));
-  }
-
-  .paper-page-shell {
-    --tool-count: 3;
+    padding-bottom: calc(var(--floating-inset) + 2 * (var(--floating-size) + var(--floating-gap)) + env(safe-area-inset-bottom));
   }
 }
 
@@ -175,6 +170,37 @@ summary {
 
 .floating-tools > :not(.back-to-top) {
   pointer-events: auto;
+}
+
+/* Below the width needed for a side rail, reserve a single row for publication tools. */
+@media screen and (max-width: 1180px) {
+  :root:has(.paper-page-shell, .gallery-shell) {
+    --floating-size: 44px;
+    --bar-padding: 0.375rem;
+    --bar-height: calc(var(--floating-size) + 2 * var(--bar-padding) + 1px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--bar-height) + 1rem);
+  }
+
+  :is(.paper-page-shell, .gallery-shell) {
+    padding-bottom: calc(var(--bar-height) + 1.5rem);
+  }
+
+  .floating-tools:has(+ :is(.paper-page-shell, .gallery-shell)) {
+    inset: auto 0 0;
+    height: var(--bar-height);
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: var(--bar-padding) calc(var(--floating-inset) + env(safe-area-inset-right))
+      calc(var(--bar-padding) + env(safe-area-inset-bottom)) calc(var(--floating-inset) + env(safe-area-inset-left));
+    border-top: 1px solid var(--line);
+    background: var(--canvas);
+    pointer-events: auto;
+  }
+
+  .floating-tools:has(+ .gallery-shell):has(.mode-toggle:disabled) {
+    display: none;
+  }
 }
 
 .floating-button {
@@ -432,6 +458,16 @@ a.resource-entry-link:focus-visible svg {
 
 .home-link:is(:hover, :focus-visible) {
   color: var(--accent-heading);
+}
+
+.title-term,
+:is(.paper-page-authors, .gallery-authors) .author-name {
+  display: inline-block;
+  max-width: 100%;
+}
+
+:is(.paper-page-authors, .gallery-authors) {
+  text-wrap: balance;
 }
 
 .author-marker {

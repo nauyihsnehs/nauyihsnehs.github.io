@@ -1,6 +1,20 @@
 # Paper bodies
 
-Add an English Markdown file named after a paper, for example `stglight.md`, and set the corresponding publication's `bodyMarkdownPath` to `src/papers/stglight.md` in `src/content.json` or the local admin. Save the file and the reference before using the project-page preview.
+Add an English Markdown file named after a paper, for example `stglight.md`, and set the corresponding publication's `bodyMarkdownPath` to `src/papers/stglight.md` in `src/content.json` or the local admin. Save the file and the reference before previewing the project page or HTML reader.
+
+## Project gallery
+
+In the local editor, open **Publications → Project page**. The optional `projectPage` object stores plain English text and figure numbers. Keep the publication's title URL pointed at the project directory, for example `/papars/stglight/`. The reader lives at `/papars/stglight/paper/`.
+
+| Field | Value |
+| --- | --- |
+| `overview` | A brief introduction to the research question and approach |
+| `hero`, `method` | Each contains a `figure` string and a `caption` |
+| `results` | Ordered list of entries with stable `id`, `title`, `figure` and `caption` |
+
+Use the exact number from a caption, such as `"1"` or `"S2"`, once per project page. The gallery reuses the manuscript's image path, alt text and WebP dimensions. If you renumber figures, update the gallery selections as well. An empty results list omits that section. Removing the gallery restores the standard introduction and leaves the manuscript and homepage teaser intact.
+
+## HTML reader
 
 Start section headings at `##`; the page already supplies its title and author list. Use `/content/...` image paths pointing to `public/content/`. Inline formulas use `$...$` or `\(...\)`; display formulas use `$$...$$` or `\[...\]`. Code preserves formula syntax literally. Escape literal dollar signs with `\$`.
 
@@ -8,7 +22,7 @@ Tables support the same inline formulas as paragraphs. When a formula touches le
 
 Second- and third-level headings appear in the bottom-right Contents control, including supplementary sections. The expandable directory and its section links work without JavaScript. Headings receive stable, unique anchors. For a numbered figure, put an image in its own paragraph, followed by a caption paragraph beginning with `**Figure 1.**` or `**Figure S1.**` for supplementary material. The renderer creates a figure with a text caption and a link to the original image. WebP dimensions are read during pre-rendering, and transparent diagrams have a white display surface in both themes.
 
-Body paragraphs use a 70ch reading measure within the page's 900px content area. Wide figures and tables can use the full content width. To retain an original half-column figure, add the image title `"layout:half"`. Use `"layout:aside"` to pair a half-column figure with the text paragraph immediately before it.
+Body paragraphs, lists and references share the same 900px maximum width as headings and wide figures. Wide tables and equations scroll within that column. To retain an original half-column figure, add the image title `"layout:half"`. Use `"layout:aside"` to pair a half-column figure with the text paragraph immediately before it.
 
 ```markdown
 The paragraph explaining the figure goes here.
@@ -28,4 +42,4 @@ Under `## References` or `### Supplementary References`, write each complete bib
 
 Citation panels use the pre-rendered bibliography. Activate a citation with a click or Enter. Use the close button, Escape, or an outside click to dismiss the panel. The panel follows its link as the page scrolls and closes when the link leaves the viewport. Without JavaScript, a citation link jumps to the first cited entry. The full bibliography and figure, table, and equation links also remain available.
 
-`npm run content:check` validates body paths, headings, local images, and KaTeX formulas. Saving a Markdown file refreshes the open development preview of any paper that references it. Clearing the reference or leaving the file empty keeps the existing introduction.
+`npm run content:check` validates body paths, headings, local images, KaTeX formulas and gallery selections. Saving a Markdown file refreshes its project and reader previews. Clearing the reference or leaving the file empty keeps the gallery configuration but hides the images and reader link until a manuscript is available again.

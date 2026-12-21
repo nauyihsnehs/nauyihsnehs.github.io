@@ -232,6 +232,31 @@
           "title": "Illumination Explorer: All-Frequency Illumination Estimation via HEALPix-Guided Diffusion",
           "titleUrl": "papars/illumination-explorer/",
           "bodyMarkdownPath": "src/papers/illumination-explorer.md",
+          "projectPage": {
+            "overview": "A photograph shows only part of a scene, but a reflective object can reveal what lies behind the camera. Illumination Explorer estimates a full high dynamic range (HDR) panorama from a single view, indoors or outdoors. We use a spherical grid to describe where light comes from and how strong it is. This gives a diffusion model a spatial guide as it fills in the unseen environment. The resulting panorama supplies both the light that casts shadows and the detail visible in polished surfaces.",
+            "hero": {
+              "figure": "1",
+              "caption": "The panoramas above light the virtual objects below. Look for the office windows and the outdoor façade in their reflections."
+            },
+            "method": {
+              "figure": "2",
+              "caption": "We divide the sphere into equal-area cells with HEALPix and estimate the illumination in each direction. A conditional diffusion model uses this map to generate the parts of the panorama outside the camera’s view. A reversible compression step brings HDR values into the range used during training, then restores the dynamic range for rendering."
+            },
+            "results": [
+              {
+                "id": "in-the-wild",
+                "title": "Lighting in the wild",
+                "figure": "9",
+                "caption": "Indoor and outdoor photographs test how each method places bright sources. Compare the shadows on the ground and the details reflected in the spheres."
+              },
+              {
+                "id": "object-insertion",
+                "title": "Reflections and cast shadows",
+                "figure": "10",
+                "caption": "Each method lights the same inserted object with its own panorama. The metal surfaces reveal differences in color, while the shadows trace the direction of the light."
+              }
+            ]
+          },
           "authors": [
             {
               "id": "illumination-explorer-zhongyun-bao",
@@ -297,6 +322,31 @@
           "title": "STGlight: Online Indoor Lighting Estimation via Spatio-Temporal Gaussian Fusion",
           "titleUrl": "papars/stglight/",
           "bodyMarkdownPath": "src/papers/stglight.md",
+          "projectPage": {
+            "overview": "As a virtual object moves through a room, its reflections should change with its position without flickering between video frames. STGlight estimates indoor lighting online from a stream of RGB and depth images. We keep a shared representation of the room and update it as each frame arrives. This lets us predict a high dynamic range (HDR) environment map at the object’s location in each frame. We also study how the estimate responds when objects move or the lighting changes.",
+            "hero": {
+              "figure": "1",
+              "caption": "Follow the marked positions in the input frames above and the reflections on the inserted objects below. The two sequences show static and changing scenes."
+            },
+            "method": {
+              "figure": "2",
+              "caption": "Each RGB-D frame contributes visible light sources, ambient lighting and local surface textures. We project observations into a point cloud to align them across viewpoints. A transformer combines lighting features over time. When illumination changes, we separate surface color from lighting so that earlier observations of the room can still inform the new estimate."
+            },
+            "results": [
+              {
+                "id": "animated-insertion",
+                "title": "A moving object",
+                "figure": "11",
+                "caption": "A virtual bunny travels through a room in the 7-Scenes dataset. Watch how the colors of nearby surfaces appear in its reflections as it moves."
+              },
+              {
+                "id": "changing-light",
+                "title": "When the light changes",
+                "figure": "12",
+                "caption": "Two real chrome balls serve as lighting references. Compare their highlights with those on the inserted sphere as the desk lamp comes into view and then switches off."
+              }
+            ]
+          },
           "authors": [
             {
               "id": "stglight-shiyuan-shen",
@@ -364,6 +414,31 @@
           "title": "IllumiDiff: Indoor Illumination Estimation From a Single Image With Diffusion Model",
           "titleUrl": "papars/illumidiff/",
           "bodyMarkdownPath": "src/papers/illumidiff.md",
+          "projectPage": {
+            "overview": "A matte object reveals the broad distribution of light in a room. A mirror also reveals the windows, furniture and walls around it. IllumiDiff estimates both kinds of information from one indoor photograph. We first predict the lighting and a rough description of the surrounding textures. These estimates guide a diffusion model as it completes the panorama. We then recover the high dynamic range (HDR) lighting needed to render virtual objects with materials ranging from diffuse to highly reflective.",
+            "hero": {
+              "figure": "1",
+              "caption": "Read each row from left to right. A single indoor view guides the panorama in the center, which lights the reflective bunny on the right."
+            },
+            "method": {
+              "figure": "2",
+              "caption": "The first stage predicts spherical and anisotropic spherical Gaussian parameters to describe lighting and texture. The second stage uses these predictions to guide a diffusion model that generates a low dynamic range panorama. The final stage combines the generated textures with the initial illumination estimate to reconstruct an HDR panorama."
+            },
+            "results": [
+              {
+                "id": "material-response",
+                "title": "One room, three materials",
+                "figure": "11",
+                "caption": "Each panorama lights diffuse, glossy and mirror spheres. Compare the broad shading on the diffuse surface with the fine detail in the mirror reflection."
+              },
+              {
+                "id": "indoor-compositing",
+                "title": "Objects in indoor scenes",
+                "figure": "12",
+                "caption": "The inset shows the panorama used for each rendering. Warping the panorama to the insertion point lets us compare how light intensity and color affect the same object."
+              }
+            ]
+          },
           "authors": [
             {
               "id": "illumidiff-shiyuan-shen",

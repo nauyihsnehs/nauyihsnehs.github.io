@@ -9,7 +9,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite to preview the full site. The local content editor at `/admin/` is available in development only. Saving content refreshes open public pages. Saving a paper's Markdown refreshes the corresponding paper preview.
+Open the URL printed by Vite to preview the full site. The local content editor at `/admin/` is available in development only. Saving content refreshes open public pages. Saving a manuscript refreshes both its project page and its HTML reader, leaving the editor open.
 
 The dev server uses `127.0.0.1:5173`. If Windows reports `EACCES`, inspect the current TCP exclusions:
 
@@ -26,14 +26,29 @@ Choose an unused port outside every listed range, then override it with `npm run
 - Public content is English-only scalar or list data. The `/admin/` interface switches between English and Chinese, remembers the selection, and follows the browser language on first use.
 - Manage reusable author profiles in `/admin/` → “Author Directory”; publications reference them by `authorId`.
 - Store custom media under `public/content/` and reference paths relative to `public/`.
-- The site routes are `/`, `/resources/`, and the publication project pages under `/papars/*`; resource categories use URL hashes.
+- The site has a homepage at `/`, resource categories at `/resources/#…`, and three pairs of publication pages under `/papars/`.
 - Local content links can target a public page or a file under `public/`. The link keeps its query and fragment, so `/resources/#datasets` opens a category directly. Resource category IDs must be unique and cannot use `app`, `main`, or `skip-link`.
+
+### Publication pages
+
+Use the project URL for a publication's title and Project link. The three slugs are `illumination-explorer`, `stglight` and `illumidiff`.
+
+| URL | Contents |
+| --- | --- |
+| `/papars/<slug>/` | Project overview, selected figures, publication links and BibTeX |
+| `/papars/<slug>/paper/` | HTML manuscript with navigation, citations, equations and print styles |
+
+On the project page, **Paper** opens the publisher and **paper (html)** opens the reader in the same tab. A gallery image links to the original file. Its figure number links to that figure in the reader. With JavaScript, old article fragments such as `/papars/stglight/#figure-11` forward to the corresponding reader anchor.
+
+In **Publications**, expand **Project page** to edit the overview, lead figure, method and selected results. The gallery uses numbered figures from the saved manuscript. Its captions are independent of the full paper and the homepage teaser. Save both the file and your editor changes before using the two preview buttons.
+
+The project page generates BibTeX from the publication and author directory. Keep the publisher DOI URL on the link with ID `paper`. A note like `44(6): 1–14` supplies volume, issue and pages. Other notes, including `Early Access`, remain notes. The citation is selectable without clipboard access or JavaScript.
 
 ### Markdown and formulas
 
 Profile introductions, research and project descriptions, and resource introductions/descriptions support **bold**, *italic*, ~~strikethrough~~, links, inline code, and inline formulas written as `$...$` or `\(...\)`. Titles, author names, navigation, SEO metadata, and image alt text remain plain text. Display formulas belong in the paper body.
 
-For one of the three existing paper project pages, create an English Markdown file such as `src/papers/stglight.md`, then set that publication's optional `bodyMarkdownPath` to the same repository-relative path. The admin's Publications editor manages this reference and has a project-page preview button; edit the file in your code editor and save both the file and any admin changes before previewing. An absent/empty reference or an empty file keeps the existing introduction and links. The three checked-in paper bodies transcribe the supplied manuscripts; Illumination Explorer and IllumiDiff include their supplementary material.
+Edit an English manuscript such as `src/papers/stglight.md` in your code editor. Set the publication's optional `bodyMarkdownPath` to its repository-relative path. An empty reference or file hides the gallery figures and reader link while retaining the overview and other resources. Illumination Explorer and IllumiDiff include their supplementary material.
 
 Paper bodies support paragraphs, headings starting at `##`, lists, quotes, tables, fenced/indented code, links, and images. Use `/content/...` image paths, with files stored in `public/content/`. A standalone image followed by `**Figure 1.**` (or `**Figure S1.**`) becomes a semantic figure with a text caption, intrinsic WebP dimensions, lazy loading, and a full-size image link. The contents list links main and supplementary sections through unique heading anchors. Relative Markdown links resolve from the site root, so `[Resources](resources/)` also works on a paper subpage. Use `$$...$$` or `\[...\]` for display formulas; multiline matrices and aligned expressions go inside those delimiters. Escape a literal dollar sign as `\$`; code spans and code blocks preserve formula syntax literally. Markdown files use ordinary single backslashes, while formulas typed directly in JSON require doubled backslashes.
 
@@ -54,7 +69,7 @@ Pushes to `main` are checked, built, and deployed to [GitHub Pages](https://nauy
 
 ## Temporary maintenance page
 
-When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at the five main site routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
+When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at the eight main site routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
 
 The standalone WHUPano gallery at `/whupano/` stays public during maintenance. Neither homepage links to it. Vite copies `public/whupano/` as-is. Keep the gallery's relative paths and filename case intact. The original package notes and preparation script live outside the published site in `scripts/whupano/`.
 
