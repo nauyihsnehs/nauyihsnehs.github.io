@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 import { defineConfig } from "vite";
@@ -12,6 +13,7 @@ import {
   renderPublicationPage,
   renderResourcesPage,
   renderSite,
+  renderWhupanoPage,
 } from "./src/render.js";
 
 const MAINTENANCE_MODE = true;
@@ -20,18 +22,15 @@ const publicRoot = resolve(projectRoot, "public");
 const reloadEvent = "academic-homepage:reload";
 const paperPages = publicPages.filter((page) => page.slug);
 
-// Match GitHub Pages directory URLs for the standalone gallery in public/.
-const serveWhupano = (server) => {
+// Match GitHub Pages' trailing slash for directory entries in dev and preview.
+const redirectDirectories = (server) => {
   server.middlewares.use((request, response, next) => {
     const [pathname] = request.url.split("?", 1);
+    const page = publicPages.find((item) => item.pathname === `${pathname}/`);
+    if (!page) return next();
     const search = request.url.slice(pathname.length);
-    if (pathname === "/whupano") {
-      response.writeHead(302, { Location: `/whupano/${search}` });
-      response.end();
-      return;
-    }
-    if (pathname === "/whupano/") request.url = `/whupano/index.html${search}`;
-    next();
+    response.writeHead(302, { Location: `${page.pathname}${search}` });
+    response.end();
   });
 };
 
@@ -73,6 +72,10 @@ const renderReloadListener = (page) => `<script type="module">
 </script>\n`;
 
 const renderPage = (page, content, buildTime) => {
+  if (page.name === "whupano") {
+    const manifest = resolve(publicRoot, content.whupanoPage.manifest);
+    return renderWhupanoPage(content, JSON.parse(readFileSync(manifest, "utf8")));
+  }
   if (page.slug) {
     return renderPublicationPage(content, buildTime, page, {
       readBody: (value) => readPublicationMarkdown(value, projectRoot),
@@ -96,19 +99,18 @@ export default defineConfig(({ command }) => {
     },
     plugins: [
       {
-        name: "whupano-directory",
-        configureServer: serveWhupano,
-        configurePreviewServer: serveWhupano,
-      },
-      {
         name: "render-pages",
-        configureServer: watchContent,
+        configureServer(server) {
+          redirectDirectories(server);
+          watchContent(server);
+        },
+        configurePreviewServer: redirectDirectories,
         transformIndexHtml: {
           order: "pre",
           async handler(html) {
             const page = publicPages.find(({ marker }) => html.includes(marker));
             if (!page) return html;
-            if (building && MAINTENANCE_MODE) return renderMaintenancePage();
+            if (building && MAINTENANCE_MODE && !page.availableDuringMaintenance) return renderMaintenancePage();
 
             const content = await loadContent();
             const site = renderPage(page, content, timestamp ?? new Date().toISOString());

@@ -8,6 +8,13 @@ export const publicationPaths = (slug) => {
 export const publicPages = [
   { name: "home", pathname: "/", file: "index.html", marker: "<!-- site -->" },
   { name: "resources", pathname: "/resources/", file: "resources/index.html", marker: "<!-- resources-site -->" },
+  {
+    name: "whupano",
+    pathname: "/whupano/",
+    file: "whupano/index.html",
+    marker: "<!-- whupano-site -->",
+    availableDuringMaintenance: true,
+  },
   ...publicationPageSlugs.flatMap((slug) =>
     Object.entries(publicationPaths(slug)).map(([kind, pathname]) => ({
       name: `${slug}-${kind}`,

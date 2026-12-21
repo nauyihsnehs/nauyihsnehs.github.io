@@ -1,23 +1,37 @@
-const $ = selector => document.querySelector(selector);
+import "./app.js";
+
+const gallery = document.querySelector("#main");
+const manifestUrl = new URL(gallery.dataset.manifest, document.baseURI);
+const cardTemplate = document.querySelector("#card");
+const dataEmail = document.querySelector("#data-email");
+const requestAddress = dataEmail.getAttribute("href");
+const datasetName = document.querySelector("h1").textContent;
+const selection = document.querySelector("#selection");
+const notice = document.querySelector("#notice");
 const filters = document.querySelectorAll("[data-filter]");
-const query = $("#query");
-const detail = $("#detail");
-const detailImages = $("#detail .pair");
-const about = $("#about");
+const query = document.querySelector("#query");
+const detail = document.querySelector("#detail");
+const detailImages = detail.querySelector(".pair");
+const panorama = detail.querySelector("#detail-erp");
+const probe = detail.querySelector("#detail-balls");
+const previousScene = detail.querySelector("#prev");
+const nextScene = detail.querySelector("#next");
+const about = document.querySelector("#about");
 const modeButtons = document.querySelectorAll("#modes button");
 const columnOptions = document.querySelectorAll("#columns input");
 const phone = matchMedia("(max-width: 680px)");
 const tablet = matchMedia("(max-width: 950px)");
 const allowMotion = matchMedia("(prefers-reduced-motion: no-preference)");
-const viewport = $("#viewport");
-const grid = $("#grid");
-const measure = $("#measure .card");
-const pageList = $("#page-list");
-const pageJump = $("#page-jump");
-const pageNumber = $("#page-number");
-const goButton = $("#page-jump button");
+const viewport = document.querySelector("#viewport");
+const grid = document.querySelector("#grid");
+const measure = document.querySelector("#measure .card");
+const pageList = document.querySelector("#page-list");
+const pageJump = document.querySelector("#page-jump");
+const pageNumber = document.querySelector("#page-number");
+const goButton = pageJump.querySelector("button");
 const pageButtons = document.querySelectorAll("button[data-step]");
 const numberFormat = new Intl.NumberFormat("en-US");
+
 let scenes = [];
 let matches = [];
 let category = "all";
@@ -30,15 +44,15 @@ let current = 0;
 let swipe = null;
 let swipeAnimation = null;
 
-function label(scene) {
-  return scene.category === "indoor" ? "Indoor" : "Outdoor";
-}
+const sceneLabel = (scene) => scene.category === "indoor" ? "Indoor" : "Outdoor";
+const previewUrl = (path) => new URL(path, manifestUrl).href;
+const pageCount = () => Math.ceil(matches.length / pageSize);
 
-function requestLink(id = "") {
-  const subject = id ? `WHUPano Dataset Request — ${id}` : "WHUPano Dataset Request";
-  const body = `Dear WHUPano Team,
+const requestLink = (id = "") => {
+  const subject = `${datasetName} Dataset Request${id ? ` — ${id}` : ""}`;
+  const body = `Dear ${datasetName} Team,
 
-I would like to request access to the original HDR panoramas from WHUPano.
+I would like to request access to the original HDR panoramas from ${datasetName}.
 
 Scene IDs: ${id}
 Name:
@@ -47,103 +61,101 @@ Research purpose:
 
 Best regards,
 `;
-  return `mailto:syshen@whu.edu.cn?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
+  return `${requestAddress}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+};
 
-function showCapture(capture) {
-  $("#capture").hidden = !capture;
+const showCapture = (capture) => {
+  document.querySelector("#capture").hidden = !capture;
   if (!capture) return;
-  const {date, time, duration_s, iso, shutter, views, per_view} = capture;
-  $("#capture-date").dateTime = date;
-  $("#capture-date").textContent = date;
+  const { date, time, duration_s: duration, iso, shutter, views, per_view: perView } = capture;
+  const captureDate = document.querySelector("#capture-date");
+  captureDate.dateTime = date;
+  captureDate.textContent = date;
   const [start, end] = time.split("–");
-  $("#capture-time").textContent = end < start ? `${time} (+1\u00a0day)` : time;
-  const seconds = String(duration_s % 60).padStart(2, "0");
-  $("#capture-duration").textContent = `${Math.floor(duration_s / 60)}m ${seconds}s`;
-  $("#capture-iso").textContent = iso;
-  $("#capture-shutter").textContent = `${shutter.join("–")}s`;
-  $("#capture-images").textContent = `${views}×${per_view}=${views * per_view}`;
-}
+  document.querySelector("#capture-time").textContent = end < start ? `${time} (+1\u00a0day)` : time;
+  const seconds = String(duration % 60).padStart(2, "0");
+  document.querySelector("#capture-duration").textContent = `${Math.floor(duration / 60)}m ${seconds}s`;
+  document.querySelector("#capture-iso").textContent = iso;
+  document.querySelector("#capture-shutter").textContent = `${shutter.join("–")}s`;
+  document.querySelector("#capture-images").textContent = `${views}×${perView}=${views * perView}`;
+};
 
-function showScene(index, scrollTop = 0) {
+const showScene = (index, scrollTop = 0) => {
   current = (index + matches.length) % matches.length;
   const scene = matches[current];
-  $("#scene-title").textContent = scene.id;
-  $("#scene-category").textContent = label(scene);
-  $("#detail-erp").alt = `Equirectangular panorama of ${scene.id}`;
-  $("#detail-erp").src = scene.erp;
-  $("#detail-balls").alt = `Diffuse, rough metal and chrome spheres lit by ${scene.id}`;
-  $("#detail-balls").src = scene.balls;
-  $("#dr").textContent = `${scene.dr998_ev.toFixed(2)} EV`;
-  $("#top").textContent = `${(100 * scene.top1_share).toFixed(1)}%`;
-  $("#upper").textContent = `${(100 * scene.upper_share).toFixed(1)}%`;
+  document.querySelector("#scene-title").textContent = scene.id;
+  document.querySelector("#scene-category").textContent = sceneLabel(scene);
+  panorama.alt = `Equirectangular panorama of ${scene.id}`;
+  panorama.src = previewUrl(scene.erp);
+  probe.alt = `Diffuse, rough metal and chrome spheres lit by ${scene.id}`;
+  probe.src = previewUrl(scene.balls);
+  document.querySelector("#dr").textContent = `${scene.dr998_ev.toFixed(2)} EV`;
+  document.querySelector("#top").textContent = `${(100 * scene.top1_share).toFixed(1)}%`;
+  document.querySelector("#upper").textContent = `${(100 * scene.upper_share).toFixed(1)}%`;
   showCapture(scene.capture);
-  $("#position").textContent = `${current + 1} / ${matches.length}`;
-  $("#prev").disabled = $("#next").disabled = matches.length === 1;
-  $("#request").href = requestLink(scene.id);
+  document.querySelector("#position").textContent = `${current + 1} / ${matches.length}`;
+  previousScene.disabled = matches.length === 1;
+  nextScene.disabled = matches.length === 1;
+  document.querySelector("#request").href = requestLink(scene.id);
   if (!detail.open) detail.showModal();
   detail.scrollTop = scrollTop;
-}
+};
 
-function createCard(scene, index) {
-  const card = $("#card").content.firstElementChild.cloneNode(true);
+const createCard = (scene, index) => {
+  const card = cardTemplate.content.firstElementChild.cloneNode(true);
   const probeFirst = grid.dataset.mode === "probe";
-  card.querySelector(".base").src = probeFirst ? scene.balls : scene.erp;
+  card.querySelector(".base").src = previewUrl(probeFirst ? scene.balls : scene.erp);
   card.querySelector("strong").textContent = scene.id;
-  card.querySelector(".caption span").textContent = label(scene);
-  card.onclick = () => showScene(index);
+  card.querySelector(".caption span").textContent = sceneLabel(scene);
+  card.addEventListener("click", () => showScene(index));
   const alternate = card.querySelector(".alternate");
   if (grid.dataset.mode === "stacked") {
-    alternate.src = scene.balls;
+    alternate.src = previewUrl(scene.balls);
     return card;
   }
 
-  function loadAlternate() {
+  alternate.addEventListener("load", () => alternate.classList.add("ready"));
+  alternate.addEventListener("error", () => alternate.removeAttribute("src"));
+  const loadAlternate = () => {
     if (alternate.hasAttribute("src")) return;
-    alternate.onload = () => alternate.classList.add("ready");
-    alternate.onerror = () => alternate.removeAttribute("src");
-    alternate.src = probeFirst ? scene.erp : scene.balls;
-  }
-  card.onpointerenter = event => {
+    alternate.src = previewUrl(probeFirst ? scene.erp : scene.balls);
+  };
+  card.addEventListener("pointerenter", (event) => {
     if (event.pointerType !== "touch") loadAlternate();
-  };
-  card.onfocus = () => {
+  });
+  card.addEventListener("focus", () => {
     if (card.matches(":focus-visible")) loadAlternate();
-  };
+  });
   return card;
-}
+};
 
-function notice(message, action, handler) {
-  if (!scenes.length) $("#selection").textContent = message;
-  $("#notice").hidden = false;
-  $("#notice span").textContent = message;
-  const button = $("#notice button");
+const showNotice = (message, action, handler) => {
+  if (!scenes.length) selection.textContent = message;
+  notice.hidden = false;
+  notice.querySelector("span").textContent = message;
+  const button = notice.querySelector("button");
   button.hidden = !action;
   button.textContent = action || "";
-  button.onclick = handler;
-}
+  button.onclick = handler ?? null;
+};
 
-function pageCount() {
-  return Math.ceil(matches.length / pageSize);
-}
-
-function updateJump() {
+const updateJump = () => {
   const value = pageNumber.value.trim();
   const valid = /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= pageCount();
   goButton.disabled = pageNumber.disabled || !valid;
   pageNumber.setAttribute("aria-invalid", value !== "" && !valid);
-}
+};
 
-function clearJump() {
+const clearJump = () => {
   pageNumber.value = "";
   pageNumber.blur();
   updateJump();
-}
+};
 
-function renderPagination() {
+const renderPagination = () => {
   const pages = pageCount();
   const start = Math.max(0, Math.min(page - 2, pages - 5));
-  const numbers = Array.from({length: Math.min(5, pages)}, (_, i) => start + i);
+  const numbers = Array.from({ length: Math.min(5, pages) }, (_, i) => start + i);
   if (start > 0) numbers.unshift(0);
   if (start + 5 < pages) numbers.push(pages - 1);
 
@@ -160,10 +172,10 @@ function renderPagination() {
     button.textContent = index + 1;
     button.setAttribute("aria-label", `Page ${index + 1} of ${pages}`);
     if (index === page) button.setAttribute("aria-current", "page");
-    button.onclick = () => turnPage(index);
+    button.addEventListener("click", () => turnPage(index));
     pageList.append(button);
   }
-  if (keyboardFocus) pageList.querySelector("[aria-current]")?.focus({preventScroll: true});
+  if (keyboardFocus) pageList.querySelector("[aria-current]")?.focus({ preventScroll: true });
   for (const button of pageButtons) {
     const target = page + Number(button.dataset.step);
     button.disabled = target < 0 || target >= pages;
@@ -172,9 +184,9 @@ function renderPagination() {
   pageNumber.title = pages > 1 ? `Enter a page from 1 to ${pages}` : "";
   if (pageNumber.disabled || !pageJump.contains(document.activeElement)) pageNumber.value = "";
   updateJump();
-}
+};
 
-function renderPage(number) {
+const renderPage = (number) => {
   cancelSwipe();
   page = number;
   const start = page * pageSize;
@@ -182,31 +194,31 @@ function renderPage(number) {
   grid.replaceChildren(...visible.map((scene, i) => createCard(scene, start + i)));
   const total = numberFormat.format(matches.length);
   const range = `${numberFormat.format(start + 1)}–${numberFormat.format(start + visible.length)}`;
-  $("#selection").textContent = matches.length ? `Showing ${range} of ${total}` : "No matching scenes";
-  $("#notice").hidden = true;
+  selection.textContent = matches.length ? `Showing ${range} of ${total}` : "No matching scenes";
+  notice.hidden = true;
   if (!matches.length) {
-    notice("No scenes match this search.", "Clear search and filters", () => {
+    showNotice("No scenes match this search.", "Clear search and filters", () => {
       query.value = "";
       filterScenes("all");
     });
   }
   renderPagination();
-}
+};
 
-function filterScenes(nextCategory) {
+const filterScenes = (nextCategory) => {
   category = nextCategory;
   const term = query.value.trim().toLowerCase();
   for (const button of filters) {
     button.setAttribute("aria-pressed", button.dataset.filter === category);
   }
-  matches = scenes.filter(scene =>
-    (category === "all" || scene.category === category) && scene.id.toLowerCase().includes(term)
+  matches = scenes.filter((scene) =>
+    (category === "all" || scene.category === category) && scene.id.toLowerCase().includes(term),
   );
   anchor = 0;
   renderPage(0);
-}
+};
 
-function turnPage(number) {
+const turnPage = (number) => {
   const last = pageCount() - 1;
   const target = Math.max(0, Math.min(number, last));
   if (target === page) return;
@@ -214,18 +226,18 @@ function turnPage(number) {
   anchor = target * pageSize;
   renderPage(target);
   if (focused >= 0) {
-    grid.children[Math.min(focused, grid.children.length - 1)].focus({preventScroll: true});
+    grid.children[Math.min(focused, grid.children.length - 1)].focus({ preventScroll: true });
   }
-}
+};
 
-function cancelSwipe() {
+const cancelSwipe = () => {
   swipeAnimation?.cancel();
   swipeAnimation = null;
   if (swipe?.dragging) swipe.track.style.removeProperty("translate");
   swipe = null;
-}
+};
 
-function startSwipe(event) {
+const startSwipe = (event) => {
   // A second finger can land outside the image area.
   cancelSwipe();
   if (event.touches.length !== 1 || window.visualViewport?.scale > 1) return;
@@ -234,16 +246,16 @@ function startSwipe(event) {
   } else if (pageCount() < 2 || (event.target !== viewport && !grid.contains(event.target))) {
     return;
   }
-  const {clientX: x, clientY: y} = event.touches[0];
+  const { clientX: x, clientY: y } = event.touches[0];
   // Leave the screen edges to the browser's back and forward gestures.
   if (x < 18 || x > innerWidth - 18) return;
-  swipe = {track: detail.open ? detailImages : grid, x, y, time: event.timeStamp, dragging: false};
-}
+  swipe = { track: detail.open ? detailImages : grid, x, y, time: event.timeStamp, dragging: false };
+};
 
-function handleSwipe(event) {
+const handleSwipe = (event) => {
   if (!swipe) return;
   const moving = event.type === "touchmove";
-  const {track, x, y, time} = swipe;
+  const { track, x, y, time } = swipe;
   const touch = event.changedTouches[0];
   const dx = touch.clientX - x;
   const distance = Math.abs(dx);
@@ -279,16 +291,19 @@ function handleSwipe(event) {
     else turnPage(page + step);
   }
   if (from && allowMotion.matches) {
-    swipeAnimation = track.animate([{translate: from}, {translate: "0px"}], {duration: 160, easing: "ease-out"});
+    swipeAnimation = track.animate([{ translate: from }, { translate: "0px" }], {
+      duration: 160,
+      easing: "ease-out",
+    });
   }
-}
+};
 
-function fitGallery() {
-  const mode = $("#modes [aria-pressed=true]").dataset.mode;
+const fitGallery = () => {
+  const mode = document.querySelector("#modes [aria-pressed=true]").dataset.mode;
   const modeChanged = grid.dataset.mode !== mode;
   grid.dataset.mode = mode;
   // Measure the caption at the chosen column width, including its narrow two-line layout.
-  const {width, height: caption} = measure.getBoundingClientRect();
+  const { width, height: caption } = measure.getBoundingClientRect();
   const available = viewport.getBoundingClientRect().height - 1;
   const style = getComputedStyle(grid);
   const gap = parseFloat(style.rowGap);
@@ -308,16 +323,16 @@ function fitGallery() {
   if (!scenes.length) return;
   // Keep the same scene in view across a sequence of resize events.
   renderPage(Math.floor(anchor / pageSize));
-  if (focused >= 0) grid.children[anchor % pageSize]?.focus({preventScroll: true});
-}
+  if (focused >= 0) grid.children[anchor % pageSize]?.focus({ preventScroll: true });
+};
 
-function setColumns(count) {
+const setColumns = (count) => {
   columns = count;
   viewport.style.setProperty("--columns", columns);
   fitGallery();
-}
+};
 
-function restoreColumns() {
+const restoreColumns = () => {
   const fallback = phone.matches ? 1 : tablet.matches ? 2 : 3;
   layoutKey = `whupano.layout.${fallback}`;
   let saved;
@@ -334,89 +349,96 @@ function restoreColumns() {
     option.checked = Number(option.value) === count;
   }
   setColumns(count);
-}
+};
 
-async function loadGallery() {
-  notice("Loading panoramas…");
+const loadGallery = async () => {
+  showNotice("Loading panoramas…");
   try {
-    const response = await fetch("./manifest.json");
+    const response = await fetch(manifestUrl);
     if (!response.ok) throw new Error(response.status);
     scenes = await response.json();
   } catch {
-    notice("The gallery could not be loaded.", "Try again", loadGallery);
+    showNotice("The gallery could not be loaded.", "Try again", loadGallery);
     return;
   }
   for (const button of filters) {
-    button.onclick = () => filterScenes(button.dataset.filter);
+    button.addEventListener("click", () => filterScenes(button.dataset.filter));
   }
-  query.oninput = () => filterScenes(category);
+  query.addEventListener("input", () => filterScenes(category));
   filterScenes(category);
-}
+};
 
 for (const button of modeButtons) {
-  button.onclick = () => {
+  button.addEventListener("click", () => {
     for (const option of modeButtons) option.setAttribute("aria-pressed", option === button);
     fitGallery();
-  };
+  });
 }
-$("#columns").onchange = event => {
+document.querySelector("#columns").addEventListener("change", (event) => {
   setColumns(Number(event.target.value));
   try {
-    localStorage.setItem(layoutKey, JSON.stringify({columns}));
+    localStorage.setItem(layoutKey, JSON.stringify({ columns }));
   } catch {
     // Changing the grid doesn't require storage.
   }
-};
+});
+
+document.querySelector("#app").classList.add("is-interactive");
 phone.addEventListener("change", restoreColumns);
 tablet.addEventListener("change", restoreColumns);
 restoreColumns();
 const resizeObserver = new ResizeObserver(fitGallery);
 resizeObserver.observe(viewport);
 resizeObserver.observe(measure);
-document.addEventListener("touchstart", startSwipe, {passive: true});
-document.addEventListener("touchcancel", cancelSwipe, {passive: true});
+
+document.addEventListener("touchstart", startSwipe, { passive: true });
+document.addEventListener("touchcancel", cancelSwipe, { passive: true });
 document.addEventListener("visibilitychange", cancelSwipe);
 for (const area of [viewport, detailImages]) {
-  area.addEventListener("touchmove", handleSwipe, {passive: false});
-  area.addEventListener("touchend", handleSwipe, {passive: false});
+  area.addEventListener("touchmove", handleSwipe, { passive: false });
+  area.addEventListener("touchend", handleSwipe, { passive: false });
 }
+
 for (const button of pageButtons) {
-  button.onclick = () => turnPage(page + Number(button.dataset.step));
+  button.addEventListener("click", () => turnPage(page + Number(button.dataset.step)));
 }
-pageNumber.oninput = updateJump;
-pageJump.onsubmit = event => {
+pageNumber.addEventListener("input", updateJump);
+pageJump.addEventListener("submit", (event) => {
   event.preventDefault();
   if (goButton.disabled) return;
   const target = Number(pageNumber.value) - 1;
   clearJump();
   turnPage(target);
-};
-pageNumber.onkeydown = event => {
+});
+pageNumber.addEventListener("keydown", (event) => {
   if (!event.isComposing && event.key === "Escape") clearJump();
-};
-detail.onclose = () => {
+});
+
+detail.addEventListener("close", () => {
   cancelSwipe();
-  $("#metric-guide").open = false;
+  document.querySelector("#metric-guide").open = false;
   anchor = current;
   const scenePage = Math.floor(current / pageSize);
   if (scenePage !== page) renderPage(scenePage);
-  grid.children[current % pageSize]?.focus({preventScroll: true});
-};
-$("#prev").onclick = () => showScene(current - 1);
-$("#next").onclick = () => showScene(current + 1);
-$("#data-email").href = $("#about-request").href = requestLink();
-$("#about-link").onclick = () => {
-  $("#gallery-guide").open = false;
+  grid.children[current % pageSize]?.focus({ preventScroll: true });
+});
+previousScene.addEventListener("click", () => showScene(current - 1));
+nextScene.addEventListener("click", () => showScene(current + 1));
+dataEmail.href = requestLink();
+document.querySelector("#about-request").href = dataEmail.href;
+document.querySelector("#about-link").addEventListener("click", () => {
+  document.querySelector("#gallery-guide").open = false;
   about.showModal();
   about.scrollTop = 0;
-};
+});
 for (const dialog of [detail, about]) {
-  dialog.querySelector(".dismiss").onclick = () => dialog.close();
-  dialog.onclick = event => {
+  dialog.querySelector(".dismiss").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
-  };
+  });
 }
-document.addEventListener("keydown", event => {
+
+document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey || event.ctrlKey || about.open) return;
   if (!detail.open && event.key === "/" && event.target !== query) {
     event.preventDefault();
@@ -430,4 +452,5 @@ document.addEventListener("keydown", event => {
   if (detail.open) showScene(current + step);
   else turnPage(page + step);
 });
+
 loadGallery();

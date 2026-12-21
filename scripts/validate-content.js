@@ -52,7 +52,7 @@ export const validateContent = (content, publicRoot) => {
   const publicDirectory = path.resolve(publicRoot);
   const fail = (field, code, params = {}) => errors.push({ field, code, params });
 
-  for (const key of ["site", "profile", "display", "ui", "resourcePage"]) {
+  for (const key of ["site", "profile", "display", "ui", "resourcePage", "whupanoPage"]) {
     if (!isObject(content[key])) fail(key, "object");
   }
   if (isObject(content.profile) && !isObject(content.profile.portrait)) {
@@ -531,6 +531,17 @@ export const validateContent = (content, publicRoot) => {
   rejectLanguageFields(content);
   requiredString(content.site.title, "site.title");
   requiredString(content.site.description, "site.description");
+  const { whupanoPage } = content;
+  for (const key of ["title", "subtitle", "description", "resolution", "access"]) {
+    requiredString(whupanoPage[key], `whupanoPage.${key}`);
+  }
+  email(whupanoPage.email, "whupanoPage.email");
+  asset(whupanoPage.manifest, "whupanoPage.manifest");
+  list(whupanoPage.specs, "whupanoPage.specs", (spec, field) => {
+    requiredString(spec.label, `${field}.label`);
+    requiredString(spec.value, `${field}.value`);
+    if (spec.note !== undefined) requiredString(spec.note, `${field}.note`);
+  });
   requiredString(content.profile.name, "profile.name");
   requiredString(content.profile.role, "profile.role");
   richString(content.profile.introduction, "profile.introduction");

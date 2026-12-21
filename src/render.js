@@ -3,6 +3,7 @@ import { escapeHtml, hrefAttributes } from "./html.js";
 import { renderMarkdown } from "./markdown.js";
 import { projectTitle, renderCitation, renderGallery, titleText } from "./project-gallery.js";
 import { publicationPageSlug, publicationPaths, publicHref } from "./publication-pages.js";
+import { renderWhupano } from "./whupano-page.js";
 
 const publicationYear = (item) =>
   `${escapeHtml(item.venueShort)} ${escapeHtml(item.year)}`;
@@ -114,6 +115,14 @@ const renderModeToggle = ({ display, ui }) => {
     aria-label="${escapeHtml(labels[display.defaultMode])}">${display.modes.map((mode) => modeIcons[mode]).join("")}</button>`;
 };
 
+const pageOutput = (content, { title, description }, body) => ({
+  body: `<a class="skip-link" id="skip-link" href="#main">${escapeHtml(content.ui.skip)}</a>${body}`,
+  title,
+  description,
+  htmlLang: "en",
+  mode: content.display.defaultMode,
+});
+
 const createPage = (content, buildTime, metadata) => {
   const { ui, profile } = content;
   const directory = new Map(content.authors.map((author) => [author.id, author]));
@@ -122,7 +131,6 @@ const createPage = (content, buildTime, metadata) => {
 
   const render = (main, className = "", floatingControls = "") => {
     const body = `
-      <a class="skip-link" id="skip-link" href="#main">${escapeHtml(ui.skip)}</a>
       <div class="floating-tools">
         <a class="floating-button back-to-top" data-back-to-top data-visible="false" href="#main"
           aria-label="${escapeHtml(ui.backToTop)}" title="${escapeHtml(ui.backToTop)}">${icons.up}</a>
@@ -136,13 +144,7 @@ const createPage = (content, buildTime, metadata) => {
           <span>${text(ui.lastUpdated)} <time datetime="${escapeHtml(buildTime)}">${escapeHtml(formatBuildTime(buildTime))}</time></span>
         </footer>
       </main>`;
-    return {
-      body,
-      title: metadata.title,
-      description: metadata.description,
-      htmlLang: "en",
-      mode: content.display.defaultMode,
-    };
+    return pageOutput(content, metadata, body);
   };
   return { authors, links, render, directory };
 };
@@ -412,6 +414,12 @@ export const renderPublicationPage = (content, buildTime, { slug, kind }, { read
   } catch (error) {
     throw new Error(`${item.bodyMarkdownPath}: ${error.params?.message || error.message}`, { cause: error });
   }
+};
+
+export const renderWhupanoPage = (content, scenes) => {
+  const page = content.whupanoPage;
+  const metadata = { title: `${page.title} — ${page.subtitle}`, description: page.description };
+  return pageOutput(content, metadata, renderWhupano(page, scenes));
 };
 
 export const renderResourcesPage = (content, buildTime) => {

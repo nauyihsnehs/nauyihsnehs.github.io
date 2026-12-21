@@ -3,6 +3,66 @@
     "title": "Shiyuan Shen - Homepage",
     "description": "-"
   },
+  "whupanoPage": {
+    "title": "WHUPano",
+    "subtitle": "A Panoramic HDR Dataset for Environment Lighting",
+    "description": "Browse indoor and outdoor HDR panoramas and compare their illumination on diffuse, rough metal and chrome spheres.",
+    "email": "syshen@whu.edu.cn",
+    "manifest": "content/whupano/manifest.json",
+    "resolution": "13,600 × 6,800",
+    "access": "Previews are public. Original HDR data is available on request.",
+    "specs": [
+      {
+        "id": "camera",
+        "label": "Camera",
+        "value": "Canon EOS 6D Mark II"
+      },
+      {
+        "id": "lens",
+        "label": "Lens",
+        "value": "Laowa 12mm f/2.8 Zero-D",
+        "note": "Canon EF mount · Manual focus"
+      },
+      {
+        "id": "projection",
+        "label": "Lens projection",
+        "value": "Rectilinear",
+        "note": "122° diagonal field of view"
+      },
+      {
+        "id": "raw",
+        "label": "RAW photo resolution",
+        "value": "6,240 × 4,160 px",
+        "note": "Per perspective image"
+      },
+      {
+        "id": "balance",
+        "label": "White balance",
+        "value": "4600 K · Manual"
+      },
+      {
+        "id": "exposure",
+        "label": "Exposure bracketing",
+        "value": "7 exposures per view"
+      },
+      {
+        "id": "stitching",
+        "label": "Stitching",
+        "value": "PTGui",
+        "note": "Panoramas use the recommended optimum size"
+      },
+      {
+        "id": "tone-mapping",
+        "label": "Tone mapping",
+        "value": "AgX Enhanced"
+      },
+      {
+        "id": "preview",
+        "label": "Web preview",
+        "value": "512 × 256 px · WebP"
+      }
+    ]
+  },
   "display": {
     "defaultMode": "auto",
     "modes": [

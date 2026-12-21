@@ -26,8 +26,14 @@ Choose an unused port outside every listed range, then override it with `npm run
 - Public content is English-only scalar or list data. The `/admin/` interface switches between English and Chinese, remembers the selection, and follows the browser language on first use.
 - Manage reusable author profiles in `/admin/` → “Author Directory”; publications reference them by `authorId`.
 - Store custom media under `public/content/` and reference paths relative to `public/`.
-- The site has a homepage at `/`, resource categories at `/resources/#…`, and three pairs of publication pages under `/papars/`.
+- The site has a homepage at `/`, resource categories at `/resources/#…`, the WHUPano gallery at `/whupano/`, and three pairs of publication pages under `/papars/`.
 - Local content links can target a public page or a file under `public/`. The link keeps its query and fragment, so `/resources/#datasets` opens a category directly. Resource category IDs must be unique and cannot use `app`, `main`, or `skip-link`.
+
+### WHUPano
+
+Edit `whupanoPage` in `src/content.json` to update the gallery title, contact address, capture details and manifest path. Keep `manifest.json` and its matching `erp/` and `balls/` previews together under `public/content/whupano/`. Each image path is relative to the manifest and must match the filename case.
+
+Vite uses `whupano/index.html` as the entry point. `src/whupano-page.js` renders the scene counts and a preview at build time. `src/whupano.js` handles browsing, search and touch gestures. `src/whupano.css` uses the shared site palette. The original package, including its notes and preparation script, is kept locally in `WHUPano-v15-GitHub-Pages.zip` at the repository root.
 
 ### Publication pages
 
@@ -71,6 +77,6 @@ Pushes to `main` are checked, built, and deployed to [GitHub Pages](https://nauy
 
 When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at the eight main site routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
 
-The standalone WHUPano gallery at `/whupano/` stays public during maintenance. Neither homepage links to it. Vite copies `public/whupano/` as-is. Keep the gallery's relative paths and filename case intact. The original package notes and preparation script live outside the published site in `scripts/whupano/`.
+The `availableDuringMaintenance` flag in `src/publication-pages.js` keeps `/whupano/` public during maintenance. The homepage has no gallery link in either mode.
 
 See `AGENTS.md` for architecture constraints and project handoff notes.
