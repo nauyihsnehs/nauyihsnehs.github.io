@@ -14,6 +14,7 @@ import {
   renderResourcesPage,
   renderSite,
   renderWhupanoPage,
+  renderWhupanoRedirect,
 } from "./src/render.js";
 
 const MAINTENANCE_MODE = true;
@@ -21,6 +22,7 @@ const projectRoot = import.meta.dirname;
 const publicRoot = resolve(projectRoot, "public");
 const reloadEvent = "academic-homepage:reload";
 const paperPages = publicPages.filter((page) => page.slug);
+const whupanoPage = publicPages.find((page) => page.name === "whupano");
 
 // Match GitHub Pages' trailing slash for directory entries in dev and preview.
 const redirectDirectories = (server) => {
@@ -72,7 +74,7 @@ const renderReloadListener = (page) => `<script type="module">
 </script>\n`;
 
 const renderPage = (page, content, buildTime) => {
-  if (page.name === "whupano") {
+  if (page === whupanoPage) {
     const manifest = resolve(publicRoot, content.whupanoPage.manifest);
     return renderWhupanoPage(content, JSON.parse(readFileSync(manifest, "utf8")));
   }
@@ -110,7 +112,9 @@ export default defineConfig(({ command }) => {
           async handler(html) {
             const page = publicPages.find(({ marker }) => html.includes(marker));
             if (!page) return html;
-            if (building && MAINTENANCE_MODE && !page.availableDuringMaintenance) return renderMaintenancePage();
+            if (building && MAINTENANCE_MODE && !page.availableDuringMaintenance) {
+              return page.name === "home" ? renderWhupanoRedirect(whupanoPage.pathname) : renderMaintenancePage();
+            }
 
             const content = await loadContent();
             const site = renderPage(page, content, timestamp ?? new Date().toISOString());

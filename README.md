@@ -75,8 +75,8 @@ Pushes to `main` are checked, built, and deployed to [GitHub Pages](https://nauy
 
 ## Temporary maintenance page
 
-When `MAINTENANCE_MODE` in `vite.config.js` is `true`, production builds show a `Hello World` page with `noindex` at the eight main site routes. Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` when ready to publish the full site. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
+When `MAINTENANCE_MODE` in `vite.config.js` is `true`, the production homepage redirects to `/whupano/` immediately, even without JavaScript. The resources and publication pages still show `Hello World`. The redirect and maintenance pages use `noindex`. The `availableDuringMaintenance` flag in `src/publication-pages.js` keeps the gallery public.
 
-The `availableDuringMaintenance` flag in `src/publication-pages.js` keeps `/whupano/` public during maintenance. The homepage has no gallery link in either mode.
+Use `npm run dev` to preview the full site and edit content during maintenance. Set the switch to `false` to restore the full site without the redirect. Run `npm run check`, `npm run build`, and `git diff --check` before a deployment push.
 
 See `AGENTS.md` for architecture constraints and project handoff notes.
